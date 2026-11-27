@@ -424,3 +424,17 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   color: var(--urjc-black);
   font-size: 14px;
 }
+
+/* HU-18 (G3P-86): botón «Avisos» y panel de recordatorios. Solo tokens --urjc-* y el gris de bordes/texto secundario. */
+.navegacion__avisos { height: 100%; display: inline-flex; align-items: center; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: inherit; font: inherit; cursor: pointer; }
+.navegacion__avisos:hover { color: var(--urjc-red); }
+.navegacion .navegacion__avisos.navegacion__activo { border-bottom-color: var(--urjc-red); }
+.lista-avisos { display: grid; gap: 16px; margin: 28px 0 40px; padding: 0; list-style: none; }
+.aviso-recordatorio { padding: 18px; border: 1px solid var(--border); border-left: 4px solid var(--urjc-red); border-radius: 5px; background: var(--urjc-white); color: var(--urjc-black); }
+.aviso-recordatorio__titulo { margin: 0 0 10px; font-size: 19px; line-height: 1.25; }
+.aviso-recordatorio__dato { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 14px; color: var(--urjc-black); font-size: 15px; font-weight: 700; }
+.aviso-recordatorio__dato svg, .aviso-recordatorio__detalles svg { flex: none; vertical-align: -2px; }
+.aviso-recordatorio__detalles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.aviso-recordatorio__detalles dt { color: var(--urjc-red); font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.aviso-recordatorio__detalles dd { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+@media (max-width: 650px) { .aviso-recordatorio__detalles { grid-template-columns: 1fr; } }
