@@ -169,3 +169,68 @@ test("la entidad rechaza plazas libres por encima de la capacidad antes de tocar
   assert.equal(store.obtenerEvento("evt_mal"), undefined);
   db.close();
 });
+
+test("HU-18: la migración 003 crea notificaciones con prefijo ntf_, tipo, material JSON y un aviso por reserva", () => {
+  const db = baseDePrueba();
+  const aplicadas = db.prepare("SELECT id FROM schema_migrations ORDER BY id").all().map((row) => String(row.id));
+  assert.ok(aplicadas.includes("003_notificaciones.sql"));
+  const columnas = db.prepare("PRAGMA table_info(notificaciones)").all().map((row) => String(row.name));
+  assert.deepEqual(columnas, [
+    "id",
+    "tipo",
+    "usuario_id",
+    "evento_id",
+    "reserva_id",
+    "titulo",
+    "mensaje",
+    "inicio",
+    "punto_encuentro",
+    "lugar",
+    "material",
+    "creada_en",
+  ]);
+
+  insertarEventoMinimo(db);
+  db.prepare("INSERT INTO reservas (id, evento_id, usuario_id, estado, creada_en) VALUES (?, ?, ?, ?, ?)").run(
+    "ins_ok",
+    "evt_test",
+    "usr_mock_010",
+    "confirmada",
+    "2026-10-01T16:00:00+02:00",
+  );
+  const insertar = (cambios: Record<string, string> = {}) => {
+    const fila: Record<string, string> = {
+      id: "ntf_ok",
+      tipo: "recordatorio_24h",
+      usuario_id: "usr_mock_010",
+      evento_id: "evt_test",
+      reserva_id: "ins_ok",
+      titulo: "Recordatorio: Sesión de prueba",
+      mensaje: "Texto",
+      inicio: "2026-10-18T10:00:00+02:00",
+      punto_encuentro: "Hall",
+      lugar: "Sala",
+      material: '["Esterilla"]',
+      creada_en: "2026-10-17T10:00:00+02:00",
+      ...cambios,
+    };
+    const nombres = Object.keys(fila);
+    db.prepare(
+      `INSERT INTO notificaciones (${nombres.join(", ")}) VALUES (${nombres.map(() => "?").join(", ")})`,
+    ).run(...nombres.map((nombre) => fila[nombre]));
+  };
+
+  assert.throws(() => insertar({ id: "aviso_1" }), /CHECK constraint failed/);
+  assert.throws(() => insertar({ id: "ntf_" }), /CHECK constraint failed/);
+  assert.throws(() => insertar({ tipo: "recordatorio_1h" }), /CHECK constraint failed/);
+  assert.throws(() => insertar({ material: "Esterilla" }), /CHECK constraint failed/);
+  assert.throws(() => insertar({ material: '{"a":1}' }), /CHECK constraint failed/);
+  assert.throws(() => insertar({ reserva_id: "ins_ausente" }), /FOREIGN KEY constraint failed/);
+  assert.throws(() => insertar({ evento_id: "evt_ausente" }), /FOREIGN KEY constraint failed/);
+
+  insertar();
+  assert.throws(() => insertar({ id: "ntf_otro" }), /UNIQUE constraint failed/);
+  const total = db.prepare("SELECT COUNT(*) AS n FROM notificaciones").get() as { n: number };
+  assert.equal(total.n, 1);
+  db.close();
+});

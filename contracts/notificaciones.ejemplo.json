@@ -1,0 +1,35 @@
+{
+  "version": "1",
+  "modulo": "E3",
+  "descripcion": "Mock de la respuesta de GET /api/v1/me/notifications (HU-18, G3P-85). El usuario llega en la cabecera X-User-Id (userId opaco de E1). Solo salen avisos de eventos que aún no han empezado, ordenados por inicio. tipo es siempre recordatorio_24h. Los identificadores propios llevan prefijo: ntf_ (notificación), evt_ (evento), ins_ (inscripción). inicio y creadaEn van en ISO-8601 con offset; la hora del mensaje está en hora de Madrid. Si el evento no tiene material, material es [] y el mensaje dice «No hace falta material específico».",
+  "notificaciones": [
+    {
+      "id": "ntf_3f9a1c0b7d2e4a61",
+      "tipo": "recordatorio_24h",
+      "usuarioId": "usr_mock_010",
+      "eventoId": "evt_001",
+      "reservaId": "ins_001",
+      "titulo": "Recordatorio: Pádel de iniciación en el campus",
+      "mensaje": "«Pádel de iniciación en el campus» empieza el 18/10 a las 10:00. Punto de encuentro: Entrada del pabellón, campus de Alcorcón (Pistas de pádel). Material: Pala, Zapatillas de pista.",
+      "inicio": "2026-10-18T10:00:00+02:00",
+      "puntoEncuentro": "Entrada del pabellón, campus de Alcorcón",
+      "lugar": "Pistas de pádel",
+      "material": ["Pala", "Zapatillas de pista"],
+      "creadaEn": "2026-10-17T10:00:12+02:00"
+    },
+    {
+      "id": "ntf_8b2d6e4f1a0c9357",
+      "tipo": "recordatorio_24h",
+      "usuarioId": "usr_mock_010",
+      "eventoId": "evt_ejemplo_bici",
+      "reservaId": "ins_ejemplo_bici",
+      "titulo": "Recordatorio: Paseo en bici",
+      "mensaje": "«Paseo en bici» empieza el 18/10 a las 18:30. Punto de encuentro: Aparcamiento de bicicletas (Campus de Fuenlabrada). No hace falta material específico.",
+      "inicio": "2026-10-18T18:30:00+02:00",
+      "puntoEncuentro": "Aparcamiento de bicicletas",
+      "lugar": "Campus de Fuenlabrada",
+      "material": [],
+      "creadaEn": "2026-10-17T18:31:05+02:00"
+    }
+  ]
+}
