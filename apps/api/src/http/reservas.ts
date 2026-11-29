@@ -78,6 +78,23 @@ export function manejarReservas(store: EventStore, req: IncomingMessage, res: Se
     return;
   }
 
+  // HU-14 / G3P-102: reservas activas del usuario (confirmadas y en lista de espera con su número de turno).
+  if (req.method === "GET" && (ruta === "/api/v1/me/reservations" || ruta === "/me/reservations")) {
+    const usuarioId = cabecera(req, "x-user-id");
+    if (!usuarioId) {
+      responder(res, 400, { mensaje: "Falta la cabecera X-User-Id" });
+      return;
+    }
+    const reservas = store.listarReservasActivasPorUsuario
+      ? store.listarReservasActivasPorUsuario(usuarioId)
+      : store
+          .listarReservasPorUsuario(usuarioId)
+          .filter((reserva) => reserva.estado === "confirmada" || reserva.estado === "en_espera")
+          .map((reserva) => ({ ...reserva, turno: null }));
+    responder(res, 200, { reservas });
+    return;
+  }
+
   // Ficha completa de un evento, también fuera del catálogo activo: el formulario de edición la precarga.
   const eventoEnRuta = ruta.match(/^\/api\/v1\/events\/([^/]+)\/?$/);
   if (req.method === "GET" && eventoEnRuta) {
@@ -176,6 +193,7 @@ export function manejarReservas(store: EventStore, req: IncomingMessage, res: Se
         estado: resultado.reserva.estado,
         creadaEn: resultado.reserva.creadaEn,
         plazasDisponibles: resultado.plazasDisponibles,
+        turno: resultado.turno,
       });
     } catch (error) {
       manejarErrorReserva(res, error, "No se ha podido completar la reserva");

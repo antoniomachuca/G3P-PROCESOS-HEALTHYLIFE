@@ -89,23 +89,23 @@ export async function cancelarInscripcion(
 
 export async function cargarInscripcionesUsuario(usuarioId: string): Promise<Record<string, ReservaUsuario>> {
   try {
-    const respuesta = await fetch(`/api/v1/users/${encodeURIComponent(usuarioId)}/events?only_enrolled=true`);
+    const respuesta = await fetch("/api/v1/me/reservations", {
+      headers: { "X-User-Id": usuarioId },
+    });
     if (!respuesta.ok) return {};
     const datos = (await respuesta.json()) as {
-      events?: Array<{
-        event_id?: string;
-        id?: string;
+      reservas?: Array<{
+        eventoId?: string;
         estado?: EstadoReserva;
         turno?: number | null;
       }>;
     };
     const mapa: Record<string, ReservaUsuario> = {};
-    for (const e of datos.events || []) {
-      const id = e.event_id || e.id;
-      if (id) {
-        mapa[id] = {
-          estado: e.estado === "en_espera" ? "en_espera" : "confirmada",
-          turno: typeof e.turno === "number" && Number.isInteger(e.turno) && e.turno > 0 ? e.turno : null,
+    for (const r of datos.reservas || []) {
+      if (r.eventoId && (r.estado === "confirmada" || r.estado === "en_espera")) {
+        mapa[r.eventoId] = {
+          estado: r.estado,
+          turno: typeof r.turno === "number" && Number.isInteger(r.turno) && r.turno > 0 ? r.turno : null,
         };
       }
     }

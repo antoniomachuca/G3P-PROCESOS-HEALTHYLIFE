@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import type { EventStore, ResultadoCancelacion, ResultadoReserva } from "../domain/event-store.ts";
+import type { EventStore, ReservaConTurno, ResultadoCancelacion, ResultadoReserva } from "../domain/event-store.ts";
 import { fechaIsoConOffset } from "../domain/fecha.ts";
 import { assertEvento, assertReserva, type Evento, type Reserva } from "../domain/modelo.ts";
 import { ErrorDeReserva } from "../domain/errores-reserva.ts";
@@ -147,10 +147,82 @@ export class SqliteEventStore implements EventStore {
         `SELECT id, evento_id, usuario_id, estado, creada_en
          FROM reservas
          WHERE evento_id = ?
-         ORDER BY creada_en, id`,
+         ORDER BY creada_en ASC, rowid ASC`,
       )
       .all(eventoId) as unknown as ReservaRow[];
     return rows.map(reservaDesdeFila);
+  }
+
+  private calcularTurnoEnEspera(eventoId: string, reservaId: string): number | null {
+    const fila = this.db
+      .prepare(
+        `SELECT creada_en, rowid AS orden
+         FROM reservas
+         WHERE id = ? AND evento_id = ? AND estado = 'en_espera'`,
+      )
+      .get(reservaId, eventoId) as { creada_en: string; orden: number } | undefined;
+    if (!fila) return null;
+
+    const conteo = this.db
+      .prepare(
+        `SELECT COUNT(*) AS posicion
+         FROM reservas
+         WHERE evento_id = ?
+           AND estado = 'en_espera'
+           AND (creada_en < ? OR (creada_en = ? AND rowid <= ?))`,
+      )
+      .get(eventoId, fila.creada_en, fila.creada_en, fila.orden) as { posicion: number };
+    return Number(conteo.posicion);
+  }
+
+  obtenerTurnoListaEspera(eventoId: string, usuarioId: string): number | null {
+    const usuario = usuarioId.trim();
+    if (!usuario) return null;
+    const row = this.db
+      .prepare(
+        `SELECT id
+         FROM reservas
+         WHERE evento_id = ? AND usuario_id = ? AND estado = 'en_espera'
+         ORDER BY creada_en ASC, rowid ASC
+         LIMIT 1`,
+      )
+      .get(eventoId, usuario) as { id: string } | undefined;
+    return row ? this.calcularTurnoEnEspera(eventoId, row.id) : null;
+  }
+
+  listarListaEspera(eventoId: string): ReservaConTurno[] {
+    const rows = this.db
+      .prepare(
+        `SELECT id, evento_id, usuario_id, estado, creada_en
+         FROM reservas
+         WHERE evento_id = ? AND estado = 'en_espera'
+         ORDER BY creada_en ASC, rowid ASC`,
+      )
+      .all(eventoId) as unknown as ReservaRow[];
+    return rows.map((row, indice) => ({
+      ...reservaDesdeFila(row),
+      turno: indice + 1,
+    }));
+  }
+
+  listarReservasActivasPorUsuario(usuarioId: string): ReservaConTurno[] {
+    const usuario = usuarioId.trim();
+    if (!usuario) return [];
+    const rows = this.db
+      .prepare(
+        `SELECT id, evento_id, usuario_id, estado, creada_en
+         FROM reservas
+         WHERE usuario_id = ? AND estado IN ('confirmada', 'en_espera')
+         ORDER BY creada_en ASC, rowid ASC`,
+      )
+      .all(usuario) as unknown as ReservaRow[];
+    return rows.map((row) => {
+      const reserva = reservaDesdeFila(row);
+      return {
+        ...reserva,
+        turno: reserva.estado === "en_espera" ? this.calcularTurnoEnEspera(reserva.eventoId, reserva.id) : null,
+      };
+    });
   }
 
   listarReservasPorUsuario(usuarioId: string): Reserva[] {
@@ -264,12 +336,16 @@ export class SqliteEventStore implements EventStore {
 
       const yaActiva = this.db
         .prepare(
-          `SELECT id FROM reservas
+          `SELECT id, estado FROM reservas
            WHERE evento_id = ? AND usuario_id = ? AND estado IN ('confirmada', 'en_espera')`,
         )
-        .get(eventoId, usuario);
+        .get(eventoId, usuario) as { id: string; estado: Reserva["estado"] } | undefined;
       if (yaActiva) {
-        throw new ErrorDeReserva("duplicada", "Ya tienes una reserva en este evento");
+        const mensaje =
+          yaActiva.estado === "en_espera"
+            ? "Ya estás en la lista de espera de este evento"
+            : "Ya tienes una reserva confirmada en este evento";
+        throw new ErrorDeReserva("duplicada", mensaje);
       }
 
       const actualizacion = this.db
@@ -281,15 +357,19 @@ export class SqliteEventStore implements EventStore {
         .run(eventoId);
       reserva.estado = Number(actualizacion.changes) === 1 ? "confirmada" : "en_espera";
       this.guardarReserva(reserva);
+      const turno = reserva.estado === "en_espera" ? this.calcularTurnoEnEspera(eventoId, reserva.id) : null;
       const plazasDisponibles =
         reserva.estado === "confirmada" ? evento.plazasDisponibles - 1 : evento.plazasDisponibles;
       this.db.exec("COMMIT");
-      return { reserva, plazasDisponibles };
+      return { reserva, plazasDisponibles, turno };
     } catch (error) {
       try {
         this.db.exec("ROLLBACK");
       } catch {
         // La transacción ya estaba cerrada.
+      }
+      if (error instanceof Error && /UNIQUE constraint failed/.test(error.message)) {
+        throw new ErrorDeReserva("duplicada", "Ya tienes una reserva activa en este evento");
       }
       throw error;
     }

@@ -255,22 +255,28 @@ describe("HU-14 / G3P-101: soporte de estado en_espera y turno en cliente API", 
     }
   });
 
-  it("cargarInscripcionesUsuario interpreta estado en_espera con turno y mantiene compatibilidad con formato previo", async () => {
+  it("cargarInscripcionesUsuario consulta GET /api/v1/me/reservations con X-User-Id y recupera confirmadas y en_espera con turno", async () => {
     const fetchOriginal = globalThis.fetch;
-    globalThis.fetch = (async () =>
-      new Response(
+    let urlLlamada = "";
+    let usuarioHeader = "";
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      urlLlamada = String(input);
+      usuarioHeader = (init?.headers as Record<string, string>)?.["X-User-Id"] ?? "";
+      return new Response(
         JSON.stringify({
-          user_id: "usr_mock_010",
-          events: [
-            { event_id: "evt_001" },
-            { event_id: "evt_002", estado: "en_espera", turno: 2 },
+          reservas: [
+            { id: "ins_001", eventoId: "evt_001", usuarioId: "usr_mock_010", estado: "confirmada", creadaEn: "2026-11-29T10:00:00+01:00", turno: null },
+            { id: "ins_002", eventoId: "evt_002", usuarioId: "usr_mock_010", estado: "en_espera", creadaEn: "2026-11-29T10:01:00+01:00", turno: 2 },
           ],
         }),
         { status: 200 },
-      )) as typeof fetch;
+      );
+    }) as typeof fetch;
 
     try {
       const mapa = await cargarInscripcionesUsuario("usr_mock_010");
+      assert.equal(urlLlamada, "/api/v1/me/reservations");
+      assert.equal(usuarioHeader, "usr_mock_010");
       assert.deepEqual(mapa["evt_001"], { estado: "confirmada", turno: null });
       assert.deepEqual(mapa["evt_002"], { estado: "en_espera", turno: 2 });
     } finally {
