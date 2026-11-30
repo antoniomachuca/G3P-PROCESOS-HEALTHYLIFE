@@ -102,6 +102,12 @@ HU-08 (G3P-57): solo el organizador del evento puede editarlo. El usuario llega 
 curl -X PATCH http://127.0.0.1:3001/api/v1/events/evt_001 -H 'Content-Type: application/json' -H 'X-User-Id: usr_mock_001' -d '{"aforoMaximo": 10, "lugar": {"puntoEncuentro": "Puerta norte"}}'
 ```
 
+HU-09 (G3P-81): `POST /api/v1/events/{id}/cancel` con el cuerpo `{ "motivo": "..." }` cancela una actividad. Solo puede hacerlo el organizador (cabecera `X-User-Id` igual a `organizadorId`): sin cabecera responde `401` y con otro usuario `403`. En una sola transacción el evento pasa a `estado: "cancelada"`, guarda el motivo en `motivoCancelacion`, todas sus inscripciones `confirmada` y `en_espera` pasan a `cancelada` y las plazas libres vuelven a la capacidad. Responde `200` con el evento cancelado, que deja de salir en el catálogo y en **Mis actividades** y no admite reservas. Un motivo vacío o de más de 500 caracteres responde `400`; un evento ya cancelado o ya finalizado (por estado o porque su `fin` ha pasado) responde `409`. La columna `motivo_cancelacion` la añade la migración `002`.
+
+```bash
+curl -X POST http://127.0.0.1:3001/api/v1/events/evt_001/cancel -H 'Content-Type: application/json' -H 'X-User-Id: usr_mock_001' -d '{"motivo": "Lluvia o condiciones meteorológicas adversas"}'
+```
+
 HU-17 (G3P-28): `GET /api/v1/me/events` devuelve `{ "eventos": [...] }` con las actividades en las que el usuario tiene reserva `confirmada` y cuyo `fin` aún no ha pasado, ordenadas por `inicio`, con la misma forma que el catálogo (incluye `lugar.puntoEncuentro`). El usuario llega en la cabecera `X-User-Id` (sin ella responde `400`). Las reservas en lista de espera o canceladas y las actividades ya terminadas no salen; el histórico es HU-21 (G3P-46). La web lo muestra en **Mis actividades**, con estado vacío que enlaza al catálogo y tarjetas que abren la ficha.
 
 ```bash

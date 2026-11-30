@@ -36,6 +36,8 @@ export type Evento = {
   routineId: string | null;
   /** Ruta o URL de la imagen del evento. Si falta, la interfaz muestra un hueco gris. */
   imagenUrl?: string | null;
+  /** HU-09: motivo que dio el organizador al cancelar. Solo aparece en eventos cancelados. */
+  motivoCancelacion?: string | null;
 };
 
 export type Reserva = {

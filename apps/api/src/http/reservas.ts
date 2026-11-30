@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { EventStore } from "../domain/event-store.ts";
 import { ErrorDeReserva } from "../domain/errores-reserva.ts";
 import { ErrorDeEdicion } from "../domain/edicion-evento.ts";
+import { ErrorDeCancelacion, validarMotivoCancelacion } from "../domain/cancelacion-evento.ts";
 import {
   actividadesHistoricas,
   actividadesProximas,
@@ -115,6 +116,41 @@ export function manejarReservas(store: EventStore, req: IncomingMessage, res: Se
         responder(res, 201, nuevoEvento);
       } catch (error: any) {
         responder(res, 400, { mensaje: error.message || "Datos inválidos" });
+      }
+    });
+    return;
+  }
+
+  // HU-09 / G3P-81: POST /api/v1/events/{id}/cancel con { motivo }. Solo el organizador (X-User-Id).
+  const cancelacionEnRuta = ruta.match(/^\/api\/v1\/events\/([^/]+)\/cancel\/?$/);
+  if (cancelacionEnRuta) {
+    if (req.method !== "POST") {
+      req.resume();
+      responder(res, 405, { mensaje: "Método no permitido" });
+      return;
+    }
+    const eventoId = decodeURIComponent(cancelacionEnRuta[1]);
+    const usuarioId = cabecera(req, "x-user-id");
+    if (!usuarioId) {
+      req.resume();
+      responder(res, 401, { mensaje: "Falta la cabecera X-User-Id" });
+      return;
+    }
+    let body = "";
+    req.on("data", (chunk) => { body += chunk; });
+    req.on("end", () => {
+      let cuerpo: unknown;
+      try {
+        cuerpo = JSON.parse(body);
+      } catch {
+        responder(res, 400, { mensaje: "El cuerpo de la petición no es JSON válido" });
+        return;
+      }
+      try {
+        const motivo = validarMotivoCancelacion(cuerpo);
+        responder(res, 200, store.cancelarEvento(eventoId, motivo, usuarioId));
+      } catch (error) {
+        manejarErrorCancelacion(res, error);
       }
     });
     return;
@@ -276,6 +312,23 @@ function manejarErrorEdicion(res: ServerResponse, error: unknown): void {
     return;
   }
   responder(res, 500, { mensaje: "No se ha podido actualizar el evento" });
+}
+
+const ESTADO_ERROR_CANCELACION: Record<ErrorDeCancelacion["codigo"], number> = {
+  no_encontrado: 404,
+  sin_usuario: 401,
+  no_organizador: 403,
+  motivo_invalido: 400,
+  ya_cancelada: 409,
+  finalizada: 409,
+};
+
+function manejarErrorCancelacion(res: ServerResponse, error: unknown): void {
+  if (error instanceof ErrorDeCancelacion) {
+    responder(res, ESTADO_ERROR_CANCELACION[error.codigo], { mensaje: error.message });
+    return;
+  }
+  responder(res, 500, { mensaje: "No se ha podido cancelar la actividad" });
 }
 
 function idDeUsuarioEnRuta(req: IncomingMessage): string | undefined {

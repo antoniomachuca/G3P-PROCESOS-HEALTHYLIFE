@@ -1,7 +1,7 @@
 {
   "version": "1",
   "modulo": "E3",
-  "descripcion": "Mock de intercambio del Equipo 3. El listado de eventos usa la clave eventos. userId pertenece a E1, communityGroupId a E4 y routineId a E5: son strings opacos. imagenUrl es la ruta o URL de la imagen del evento (puede ser null). ejemploReserva es la respuesta de POST /api/v1/events/{id}/reservations y no forma parte del listado.",
+  "descripcion": "Mock de intercambio del Equipo 3. El listado de eventos usa la clave eventos. userId pertenece a E1, communityGroupId a E4 y routineId a E5: son strings opacos. imagenUrl es la ruta o URL de la imagen del evento (puede ser null). motivoCancelacion es el texto con el que el organizador canceló el evento (POST /api/v1/events/{id}/cancel); solo aparece en eventos con estado cancelada, que no salen en el listado. ejemploReserva es la respuesta de POST /api/v1/events/{id}/reservations y no forma parte del listado.",
 
   "eventos": [
     {

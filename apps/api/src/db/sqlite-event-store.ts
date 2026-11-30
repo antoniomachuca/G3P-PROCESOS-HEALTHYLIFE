@@ -5,6 +5,7 @@ import { fechaIsoConOffset } from "../domain/fecha.ts";
 import { assertEvento, assertReserva, type Evento, type Reserva } from "../domain/modelo.ts";
 import { ErrorDeReserva } from "../domain/errores-reserva.ts";
 import { asegurarOrganizador, ErrorDeEdicion, validarCambiosEvento } from "../domain/edicion-evento.ts";
+import { asegurarCancelable, ErrorDeCancelacion } from "../domain/cancelacion-evento.ts";
 
 type EventoRow = {
   id: string;
@@ -27,6 +28,7 @@ type EventoRow = {
   organizador_id: string;
   community_group_id: string | null;
   routine_id: string | null;
+  motivo_cancelacion: string | null;
 };
 
 type ReservaRow = {
@@ -41,11 +43,11 @@ const EVENTO_COLUMNS = `
   id, titulo, deporte, nivel, descripcion, inicio, fin,
   lugar_nombre, lugar_punto_encuentro, lugar_municipio, lugar_direccion,
   lugar_lat, lugar_lng, capacidad, plazas_libres, material, estado,
-  organizador_id, community_group_id, routine_id
+  organizador_id, community_group_id, routine_id, motivo_cancelacion
 `;
 
 function eventoDesdeFila(row: EventoRow): Evento {
-  return {
+  const evento: Evento = {
     id: row.id,
     titulo: row.titulo,
     deporte: row.deporte,
@@ -69,6 +71,10 @@ function eventoDesdeFila(row: EventoRow): Evento {
     communityGroupId: row.community_group_id,
     routineId: row.routine_id,
   };
+  if (row.motivo_cancelacion !== null) {
+    evento.motivoCancelacion = row.motivo_cancelacion;
+  }
+  return evento;
 }
 
 function reservaDesdeFila(row: ReservaRow): Reserva {
@@ -93,7 +99,7 @@ export class SqliteEventStore implements EventStore {
     this.db
       .prepare(
         `INSERT INTO eventos (${EVENTO_COLUMNS})
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         evento.id,
@@ -116,6 +122,7 @@ export class SqliteEventStore implements EventStore {
         evento.organizadorId,
         evento.communityGroupId,
         evento.routineId,
+        evento.motivoCancelacion ?? null,
       );
   }
 
@@ -228,6 +235,48 @@ export class SqliteEventStore implements EventStore {
       const actualizado = this.obtenerEvento(id)!;
       this.db.exec("COMMIT");
       return actualizado;
+    } catch (error) {
+      try {
+        this.db.exec("ROLLBACK");
+      } catch {
+        // La transacción ya estaba cerrada.
+      }
+      throw error;
+    }
+  }
+
+  cancelarEvento(id: string, motivo: string, usuarioId: string, ahora: Date = new Date()): Evento {
+    // BEGIN IMMEDIATE: ninguna reserva puede entrar entre la comprobación y el cierre del evento.
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const actual = this.obtenerEvento(id);
+      if (!actual) {
+        throw new ErrorDeCancelacion("no_encontrado", "Evento no encontrado");
+      }
+      asegurarCancelable(actual, usuarioId, ahora);
+
+      // Se liberan las inscripciones: las confirmadas y en espera pasan a «cancelada»
+      // y todas las plazas vuelven a quedar libres.
+      this.db
+        .prepare(
+          `UPDATE reservas SET estado = 'cancelada'
+           WHERE evento_id = ? AND estado IN ('confirmada', 'en_espera')`,
+        )
+        .run(id);
+      const resultado = this.db
+        .prepare(
+          `UPDATE eventos
+           SET estado = 'cancelada', motivo_cancelacion = ?, plazas_libres = capacidad
+           WHERE id = ? AND estado = 'abierta'`,
+        )
+        .run(motivo, id);
+      if (Number(resultado.changes) !== 1) {
+        throw new ErrorDeCancelacion("ya_cancelada", "La actividad ya estaba cancelada");
+      }
+
+      const cancelado = this.obtenerEvento(id)!;
+      this.db.exec("COMMIT");
+      return cancelado;
     } catch (error) {
       try {
         this.db.exec("ROLLBACK");
