@@ -228,6 +228,37 @@ describe("HU-14 / G3P-101: renderizado e interacción de BotonReserva y TarjetaE
   });
 });
 
+describe("HU-14 con HU-11: lista de espera con el plazo de inscripción cerrado", () => {
+  const CERRADO: Evento = { ...EVENTO_COMPLETO, fechaLimiteInscripcion: "2020-01-01T10:00:00+01:00" };
+
+  it("BotonReserva muestra 'Inscripción cerrada' bloqueado en vez de ofrecer la lista de espera", () => {
+    const html = renderToString(
+      React.createElement(BotonReserva, { evento: CERRADO, reservando: false, onReservar: () => {} }),
+    );
+    assert.match(html, />Inscripción cerrada<\/button>/);
+    assert.match(html, /disabled=""/);
+    assert.doesNotMatch(html, /lista de espera|boton--lista-espera/);
+  });
+
+  it("TarjetaEvento bloquea el alta en lista de espera pasada la hora límite", () => {
+    const html = renderToString(React.createElement(TarjetaEvento, { evento: CERRADO }));
+    assert.match(html, /Inscripción cerrada/);
+    assert.match(html, /disabled=""/);
+    assert.doesNotMatch(html, /Apuntarme a lista de espera|boton--lista-espera/);
+  });
+
+  it("quien ya estaba en espera sigue viendo su turno tras el cierre", () => {
+    const vista = resolverVistaBotonReserva({
+      plazasDisponibles: 0,
+      reservando: false,
+      reserva: { estado: "en_espera", turno: 2 },
+      cerrada: true,
+    });
+    assert.equal(vista.texto, "En Espera");
+    assert.equal(vista.textoTurno, "Turno #2");
+  });
+});
+
 describe("HU-14 / G3P-101: soporte de estado en_espera y turno en cliente API", () => {
   it("reservarPlaza conserva estado 'en_espera' y turno devuelto por la API", async () => {
     const fetchOriginal = globalThis.fetch;

@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { EventStore, ReservaConTurno, ResultadoCancelacion, ResultadoReserva } from "../domain/event-store.ts";
 import { fechaIsoConOffset } from "../domain/fecha.ts";
-import { assertEvento, assertReserva, type Evento, type Reserva } from "../domain/modelo.ts";
+import { assertEvento, assertReserva, inscripcionCerradaPorLimite, type Evento, type Reserva } from "../domain/modelo.ts";
 import { ErrorDeReserva } from "../domain/errores-reserva.ts";
 import { asegurarOrganizador, ErrorDeEdicion, validarCambiosEvento } from "../domain/edicion-evento.ts";
 
@@ -22,6 +22,8 @@ type EventoRow = {
   lugar_lng: number;
   capacidad: number;
   plazas_libres: number;
+  aforo_minimo: number | null;
+  fecha_limite_inscripcion: string | null;
   material: string;
   estado: Evento["estado"];
   organizador_id: string;
@@ -40,8 +42,8 @@ type ReservaRow = {
 const EVENTO_COLUMNS = `
   id, titulo, deporte, nivel, descripcion, inicio, fin,
   lugar_nombre, lugar_punto_encuentro, lugar_municipio, lugar_direccion,
-  lugar_lat, lugar_lng, capacidad, plazas_libres, material, estado,
-  organizador_id, community_group_id, routine_id
+  lugar_lat, lugar_lng, capacidad, plazas_libres, aforo_minimo, fecha_limite_inscripcion,
+  material, estado, organizador_id, community_group_id, routine_id
 `;
 
 // Orden de llegada a la lista de espera. creada_en lleva el offset local, que cambia con el horario de verano.
@@ -66,6 +68,8 @@ function eventoDesdeFila(row: EventoRow): Evento {
     },
     aforoMaximo: row.capacidad,
     plazasDisponibles: row.plazas_libres,
+    aforoMinimo: row.aforo_minimo,
+    fechaLimiteInscripcion: row.fecha_limite_inscripcion,
     material: JSON.parse(row.material) as string[],
     estado: row.estado,
     organizadorId: row.organizador_id,
@@ -96,7 +100,7 @@ export class SqliteEventStore implements EventStore {
     this.db
       .prepare(
         `INSERT INTO eventos (${EVENTO_COLUMNS})
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         evento.id,
@@ -114,6 +118,8 @@ export class SqliteEventStore implements EventStore {
         evento.lugar.lng,
         evento.aforoMaximo,
         evento.plazasDisponibles,
+        evento.aforoMinimo ?? null,
+        evento.fechaLimiteInscripcion ?? null,
         JSON.stringify(evento.material),
         evento.estado,
         evento.organizadorId,
@@ -271,6 +277,9 @@ export class SqliteEventStore implements EventStore {
       asegurarOrganizador(actual, usuarioId);
       const cambios = validarCambiosEvento(cuerpo, actual, ahora);
       const capacidad = cambios.aforoMaximo ?? actual.aforoMaximo;
+      const aforoMinimo = "aforoMinimo" in cambios ? cambios.aforoMinimo : (actual.aforoMinimo ?? null);
+      const fechaLimiteInscripcion =
+        "fechaLimiteInscripcion" in cambios ? cambios.fechaLimiteInscripcion : (actual.fechaLimiteInscripcion ?? null);
 
       // Las plazas libres se recalculan en SQL a partir de las ocupadas, y el WHERE vuelve a
       // impedir una capacidad por debajo de ellas aunque alguien se salte la validación.
@@ -279,6 +288,7 @@ export class SqliteEventStore implements EventStore {
           `UPDATE eventos SET
              titulo = ?, descripcion = ?, inicio = ?, fin = ?, nivel = ?,
              lugar_punto_encuentro = ?, material = ?,
+             aforo_minimo = ?, fecha_limite_inscripcion = ?,
              plazas_libres = ? - (capacidad - plazas_libres),
              capacidad = ?
            WHERE id = ? AND capacidad - plazas_libres <= ?`,
@@ -291,6 +301,8 @@ export class SqliteEventStore implements EventStore {
           cambios.nivel ?? actual.nivel,
           cambios.puntoEncuentro ?? actual.lugar.puntoEncuentro,
           JSON.stringify(cambios.material ?? actual.material),
+          aforoMinimo ?? null,
+          fechaLimiteInscripcion ?? null,
           capacidad,
           capacidad,
           id,
@@ -313,7 +325,7 @@ export class SqliteEventStore implements EventStore {
     }
   }
 
-  reservar(eventoId: string, usuarioId: string): ResultadoReserva {
+  reservar(eventoId: string, usuarioId: string, ahora?: Date): ResultadoReserva {
     const usuario = usuarioId.trim();
     if (usuario.length === 0) {
       throw new ErrorDeReserva("usuario_invalido", "El usuario de la reserva es obligatorio");
@@ -321,12 +333,21 @@ export class SqliteEventStore implements EventStore {
 
     this.db.exec("BEGIN IMMEDIATE");
     try {
+      // El instante se fija con el bloqueo ya tomado: antes, quien esperase para escribir adelantaría a otros
+      // en la cola. `ahora` solo llega desde un reloj simulado.
+      const instante = ahora ?? new Date();
       const evento = this.obtenerEvento(eventoId);
       if (!evento) {
         throw new ErrorDeReserva("no_encontrado", "No existe ese evento");
       }
-      if (!admiteReserva(evento)) {
+      if (!admiteReserva(evento, instante)) {
         throw new ErrorDeReserva("no_reservable", "Este evento no admite reservas");
+      }
+      if (inscripcionCerradaPorLimite(evento, instante)) {
+        throw new ErrorDeReserva(
+          "inscripcion_cerrada",
+          "El plazo de inscripción ha finalizado y el evento está cerrado",
+        );
       }
 
       const yaActiva = this.db
@@ -350,13 +371,12 @@ export class SqliteEventStore implements EventStore {
            WHERE id = ? AND plazas_libres > 0 AND estado = 'abierta'`,
         )
         .run(eventoId);
-      // creadaEn se fija con el bloqueo ya tomado: antes, quien esperase para escribir adelantaría a otros.
       const reserva: Reserva = {
         id: `ins_${randomBytes(8).toString("hex")}`,
         eventoId,
         usuarioId: usuario,
         estado: Number(actualizacion.changes) === 1 ? "confirmada" : "en_espera",
-        creadaEn: fechaIsoConOffset(),
+        creadaEn: fechaIsoConOffset(instante),
       };
       this.guardarReserva(reserva);
       const turno = reserva.estado === "en_espera" ? this.calcularTurnoEnEspera(eventoId, reserva.id) : null;
@@ -388,7 +408,7 @@ export class SqliteEventStore implements EventStore {
     return row ? reservaDesdeFila(row) : undefined;
   }
 
-  cancelarReserva(eventoId: string, usuarioId: string): ResultadoCancelacion {
+  cancelarReserva(eventoId: string, usuarioId: string, ahora: Date = new Date()): ResultadoCancelacion {
     const usuario = usuarioId.trim();
     if (usuario.length === 0) {
       throw new ErrorDeReserva("usuario_invalido", "El usuario de la reserva es obligatorio");
@@ -402,10 +422,16 @@ export class SqliteEventStore implements EventStore {
       }
 
       const inicio = Date.parse(evento.inicio);
-      if (Number.isFinite(inicio) && Date.now() >= inicio) {
+      if (Number.isFinite(inicio) && ahora.getTime() >= inicio) {
         throw new ErrorDeReserva(
           "evento_iniciado",
           "No se puede cancelar una inscripción de un evento que ya ha comenzado",
+        );
+      }
+      if (inscripcionCerradaPorLimite(evento, ahora)) {
+        throw new ErrorDeReserva(
+          "inscripcion_cerrada",
+          "El plazo límite de inscripción ha pasado; no se permiten cancelaciones directas",
         );
       }
 
@@ -473,7 +499,7 @@ export class SqliteEventStore implements EventStore {
     }
   }
 
-  cancelarReservaPorId(reservaId: string, usuarioId?: string): ResultadoCancelacion {
+  cancelarReservaPorId(reservaId: string, usuarioId?: string, ahora: Date = new Date()): ResultadoCancelacion {
     this.db.exec("BEGIN IMMEDIATE");
     try {
       const row = this.db
@@ -502,10 +528,16 @@ export class SqliteEventStore implements EventStore {
       }
 
       const inicio = Date.parse(evento.inicio);
-      if (Number.isFinite(inicio) && Date.now() >= inicio) {
+      if (Number.isFinite(inicio) && ahora.getTime() >= inicio) {
         throw new ErrorDeReserva(
           "evento_iniciado",
           "No se puede cancelar una inscripción de un evento que ya ha comenzado",
+        );
+      }
+      if (inscripcionCerradaPorLimite(evento, ahora)) {
+        throw new ErrorDeReserva(
+          "inscripcion_cerrada",
+          "El plazo límite de inscripción ha pasado; no se permiten cancelaciones directas",
         );
       }
 
@@ -548,10 +580,10 @@ export class SqliteEventStore implements EventStore {
   }
 }
 
-function admiteReserva(evento: Evento): boolean {
+function admiteReserva(evento: Evento, ahora: Date = new Date()): boolean {
   if (evento.estado !== "abierta") {
     return false;
   }
   const fin = Date.parse(evento.fin);
-  return Number.isFinite(fin) && fin > Date.now();
+  return Number.isFinite(fin) && fin > ahora.getTime();
 }

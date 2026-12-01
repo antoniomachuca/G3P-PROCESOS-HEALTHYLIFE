@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { EstadoReserva, Evento } from '../tipos';
+import { inscripcionCerrada } from '../cancelacion';
 import { NOMBRE_DEPORTE, estadoPlazas, fechaHora, textoCupo, textoInsignia } from '../formato';
 import { IconoCalendario, IconoLugar, IconoReserva } from './Iconos';
 import { BotonCancelarInscripcion } from './BotonCancelarInscripcion';
@@ -34,6 +35,7 @@ export function TarjetaEvento({
   const porcentaje = Math.min(100, Math.max(0, Math.round((ocupadas / evento.aforoMaximo) * 100)));
   const usuarioInscrito = Boolean(tieneReserva || estadoReserva);
   const sinPlazas = evento.plazasDisponibles <= 0;
+  const cerrada = inscripcionCerrada(evento.fechaLimiteInscripcion, fechaReferencia);
 
   return (
     <article className="tarjeta">
@@ -93,6 +95,7 @@ export function TarjetaEvento({
             <BotonCancelarInscripcion
               eventoId={evento.id}
               inicioIso={evento.inicio}
+              fechaLimiteInscripcion={evento.fechaLimiteInscripcion}
               tituloEvento={evento.titulo}
               onConfirmarCancelacion={onConfirmarCancelacion}
               fechaReferencia={fechaReferencia}
@@ -109,10 +112,10 @@ export function TarjetaEvento({
             </button>
             <button
               type="button"
-              className={sinPlazas ? 'boton boton--lista-espera' : 'boton boton--primario'}
+              className={sinPlazas && !cerrada ? 'boton boton--lista-espera' : 'boton boton--primario'}
               onClick={onReservar}
-              disabled={reservando}
-              aria-disabled={Boolean(reservando)}
+              disabled={reservando || cerrada}
+              aria-disabled={Boolean(reservando || cerrada)}
             >
               <IconoReserva />
               <span>
@@ -120,9 +123,11 @@ export function TarjetaEvento({
                   ? sinPlazas
                     ? 'Apuntándome...'
                     : 'Reservando...'
-                  : sinPlazas
-                    ? 'Apuntarme a lista de espera'
-                    : 'Reservar'}
+                  : cerrada
+                    ? 'Inscripción cerrada'
+                    : sinPlazas
+                      ? 'Apuntarme a lista de espera'
+                      : 'Reservar'}
               </span>
             </button>
           </>

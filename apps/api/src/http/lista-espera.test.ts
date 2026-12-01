@@ -256,6 +256,23 @@ test("G3P-103: en el cambio de hora de octubre la cola sigue el orden real de ll
   assert.deepEqual(cola(store), ["usr_mock_antes", "usr_mock_despues"]);
 });
 
+test("G3P-103: por HTTP la hora de inscripción se fija al guardar, no al llegar la petición", async (t) => {
+  const llegada = Date.parse("2028-05-10T10:00:00Z");
+  t.mock.timers.enable({ apis: ["Date"], now: llegada });
+  const { store } = almacenCompleto();
+  const reservarReal = store.reservar.bind(store);
+  // Pasan cinco segundos entre la llegada de la petición y la escritura, como al esperar el bloqueo.
+  store.reservar = (...argumentos) => {
+    t.mock.timers.setTime(llegada + 5_000);
+    return reservarReal(...argumentos);
+  };
+  const pedir = await servir(t, store);
+
+  const respuesta = await pedir("POST", RUTA_INSCRIPCION, "usr_mock_a");
+
+  assert.equal(respuesta.cuerpo.creadaEn, fechaIsoConOffset(new Date(llegada + 5_000)));
+});
+
 test("G3P-103: cada evento tiene su propia cola", () => {
   const { store } = almacenCompleto();
   llenar(store, { id: "evt_otro" });

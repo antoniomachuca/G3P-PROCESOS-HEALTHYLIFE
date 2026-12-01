@@ -13,6 +13,7 @@ import {
   filtrarEventosCatalogo,
 } from "./formato";
 import { FormularioEvento } from "./FormularioEvento";
+import { inscripcionCerrada } from "./cancelacion";
 import { BotonCancelarInscripcion } from "./components/BotonCancelarInscripcion";
 import { BotonReserva, formatearTurnoListaEspera } from "./components/BotonReserva";
 import { FormularioEdicionEvento } from "./components/FormularioEdicionEvento";
@@ -88,7 +89,7 @@ function App() {
   }, [aviso]);
 
   async function gestionarReserva(evento: Evento) {
-    if (reservandoId || reservas[evento.id]) return;
+    if (reservandoId || reservas[evento.id] || inscripcionCerrada(evento.fechaLimiteInscripcion)) return;
     setReservandoId(evento.id);
     setAviso(null);
 
@@ -270,6 +271,23 @@ function App() {
                 <span className="dato-evento__etiqueta">Material</span>
                 <strong>{eventoSeleccionado.material.length ? eventoSeleccionado.material.join(", ") : "No se requiere material"}</strong>
               </div>
+              {eventoSeleccionado.aforoMinimo != null && (
+                <div className="dato-evento">
+                  <span className="dato-evento__etiqueta">Aforo mínimo</span>
+                  <strong>
+                    {eventoSeleccionado.aforoMinimo}{" "}
+                    {eventoSeleccionado.aforoMinimo === 1 ? "participante" : "participantes"}
+                  </strong>
+                  <span>Cupo mínimo para garantizar la actividad</span>
+                </div>
+              )}
+              {eventoSeleccionado.fechaLimiteInscripcion && (
+                <div className="dato-evento">
+                  <span className="dato-evento__etiqueta">Límite de inscripción</span>
+                  <strong>{fechaCompleta(eventoSeleccionado.fechaLimiteInscripcion)}</strong>
+                  <span>Hasta las {hora(eventoSeleccionado.fechaLimiteInscripcion)}</span>
+                </div>
+              )}
             </section>
             <PanelAccionesEvento soloLectura={viendoHistorico}>
               <aside className="reserva-panel" aria-label="Reserva de plaza">
@@ -291,16 +309,19 @@ function App() {
                   <BotonCancelarInscripcion
                     eventoId={eventoSeleccionado.id}
                     inicioIso={eventoSeleccionado.inicio}
+                    fechaLimiteInscripcion={eventoSeleccionado.fechaLimiteInscripcion}
                     tituloEvento={eventoSeleccionado.titulo}
                     onConfirmarCancelacion={gestionarCancelacion}
                   />
                 )}
                 <p className="nota-reserva">
-                  {reservas[eventoSeleccionado.id]?.estado === "en_espera"
-                    ? "Estás en lista de espera por orden de llegada. Si alguien cancela, se asignará según el turno."
-                    : eventoSeleccionado.plazasDisponibles <= 0
-                      ? "Sin plazas libres. Puedes apuntarte a la lista de espera por orden de llegada."
-                      : "La confirmación se realiza en el momento."}
+                  {inscripcionCerrada(eventoSeleccionado.fechaLimiteInscripcion)
+                    ? "Inscripción cerrada: se ha superado la hora límite y no se admiten altas ni cancelaciones directas."
+                    : reservas[eventoSeleccionado.id]?.estado === "en_espera"
+                      ? "Estás en lista de espera por orden de llegada. Si alguien cancela, se asignará según el turno."
+                      : eventoSeleccionado.plazasDisponibles <= 0
+                        ? "Sin plazas libres. Puedes apuntarte a la lista de espera por orden de llegada."
+                        : "La confirmación se realiza en el momento."}
                 </p>
               </aside>
             </PanelAccionesEvento>
@@ -508,6 +529,7 @@ function TarjetaEvento({
           <BotonCancelarInscripcion
             eventoId={evento.id}
             inicioIso={evento.inicio}
+            fechaLimiteInscripcion={evento.fechaLimiteInscripcion}
             tituloEvento={evento.titulo}
             onConfirmarCancelacion={onConfirmarCancelacion}
           />

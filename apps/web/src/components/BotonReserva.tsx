@@ -1,3 +1,4 @@
+import { inscripcionCerrada } from "../cancelacion";
 import type { EstadoReserva, Evento, ReservaUsuario } from "../tipos";
 
 export type VarianteBotonReserva = "primario" | "lista-espera" | "bloqueado";
@@ -24,10 +25,12 @@ export function resolverVistaBotonReserva({
   plazasDisponibles,
   reservando,
   reserva,
+  cerrada = false,
 }: {
   plazasDisponibles: number;
   reservando: boolean;
   reserva?: ReservaUsuario;
+  cerrada?: boolean;
 }): VistaBotonReserva {
   const sinPlazas = plazasDisponibles <= 0;
 
@@ -61,6 +64,18 @@ export function resolverVistaBotonReserva({
       mostrarIndicadorEspera: true,
       etiquetaEstadoEspera: "En Espera",
       textoTurno: formatearTurnoListaEspera(reserva.turno),
+    };
+  }
+
+  // HU-11: pasada la hora límite no hay altas, tampoco en la lista de espera.
+  if (cerrada) {
+    return {
+      texto: "Inscripción cerrada",
+      bloqueado: true,
+      variante: "bloqueado",
+      mostrarIndicadorEspera: false,
+      etiquetaEstadoEspera: null,
+      textoTurno: null,
     };
   }
 
@@ -107,7 +122,7 @@ export function IndicadorListaEspera({
 }
 
 export type BotonReservaProps = {
-  evento: Pick<Evento, "plazasDisponibles">;
+  evento: Pick<Evento, "plazasDisponibles" | "fechaLimiteInscripcion">;
   reservando: boolean;
   reserva?: ReservaUsuario;
   estadoReserva?: EstadoReserva;
@@ -141,6 +156,7 @@ export function BotonReserva({
     plazasDisponibles: evento.plazasDisponibles,
     reservando,
     reserva: reservaEfectiva,
+    cerrada: inscripcionCerrada(evento.fechaLimiteInscripcion),
   });
 
   const claseVariante =
