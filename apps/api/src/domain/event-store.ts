@@ -1,8 +1,13 @@
 import type { Evento, Reserva } from "./modelo.ts";
 
+export type ReservaConTurno = Reserva & {
+  turno: number | null;
+};
+
 export type ResultadoReserva = {
   reserva: Reserva;
   plazasDisponibles: number;
+  turno: number | null;
 };
 
 export type ResultadoCancelacion = {
@@ -18,6 +23,9 @@ export interface EventStore {
   obtenerReserva?(id: string): Reserva | undefined;
   listarReservas(eventoId: string): Reserva[];
   reservar(eventoId: string, usuarioId: string, ahora?: Date): ResultadoReserva;
+  obtenerTurnoListaEspera?(eventoId: string, usuarioId: string): number | null;
+  listarListaEspera?(eventoId: string): ReservaConTurno[];
+  listarReservasActivasPorUsuario?(usuarioId: string): ReservaConTurno[];
   cancelarReserva(eventoId: string, usuarioId: string, ahora?: Date): ResultadoCancelacion;
   cancelarReservaPorId?(reservaId: string, usuarioId?: string, ahora?: Date): ResultadoCancelacion;
   listarEventosPorUsuario(usuarioId: string): Evento[];

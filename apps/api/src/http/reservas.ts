@@ -19,8 +19,9 @@ export function manejarReservas(
   store: EventStore,
   req: IncomingMessage,
   res: ServerResponse,
-  ahora: Date = new Date(),
+  relojFijo?: Date,
 ): void {
+  const ahora = relojFijo ?? new Date();
   aplicarCors(req, res);
   if (req.method === "OPTIONS") {
     res.writeHead(204);
@@ -84,6 +85,23 @@ export function manejarReservas(
       return;
     }
     responder(res, 200, { eventos: actividadesProximas(store.listarEventosPorUsuario(usuarioId), ahora) });
+    return;
+  }
+
+  // HU-14 / G3P-102: reservas activas del usuario (confirmadas y en lista de espera con su número de turno).
+  if (req.method === "GET" && (ruta === "/api/v1/me/reservations" || ruta === "/me/reservations")) {
+    const usuarioId = cabecera(req, "x-user-id");
+    if (!usuarioId) {
+      responder(res, 400, { mensaje: "Falta la cabecera X-User-Id" });
+      return;
+    }
+    const reservas = store.listarReservasActivasPorUsuario
+      ? store.listarReservasActivasPorUsuario(usuarioId)
+      : store
+          .listarReservasPorUsuario(usuarioId)
+          .filter((reserva) => reserva.estado === "confirmada" || reserva.estado === "en_espera")
+          .map((reserva) => ({ ...reserva, turno: null }));
+    responder(res, 200, { reservas });
     return;
   }
 
@@ -200,7 +218,7 @@ export function manejarReservas(
     }
 
     try {
-      const resultado = store.reservar(rutaReserva.eventoId, usuarioId, ahora);
+      const resultado = store.reservar(rutaReserva.eventoId, usuarioId, relojFijo);
       responder(res, 201, {
         id: resultado.reserva.id,
         eventoId: resultado.reserva.eventoId,
@@ -208,6 +226,7 @@ export function manejarReservas(
         estado: resultado.reserva.estado,
         creadaEn: resultado.reserva.creadaEn,
         plazasDisponibles: resultado.plazasDisponibles,
+        turno: resultado.turno,
       });
     } catch (error) {
       manejarErrorReserva(res, error, "No se ha podido completar la reserva");
