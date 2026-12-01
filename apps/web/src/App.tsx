@@ -14,6 +14,8 @@ import {
   filtrarEventosCatalogo,
   textoBusquedaActiva,
   textoDistancia,
+  textoSinResultadosUbicacion,
+  validarBusquedaUbicacion,
 } from "./formato";
 import { FormularioEvento } from "./FormularioEvento";
 import { BotonCancelarInscripcion } from "./components/BotonCancelarInscripcion";
@@ -86,6 +88,11 @@ function App() {
   async function buscarPorUbicacion(envio: FormEvent<HTMLFormElement>) {
     envio.preventDefault();
     if (buscando) return;
+    const problema = validarBusquedaUbicacion(ubicacionTexto, radioTexto);
+    if (problema) {
+      setErrorBusqueda(problema);
+      return;
+    }
     setBuscando(true);
     setErrorBusqueda("");
     try {
@@ -371,6 +378,8 @@ function App() {
                   onChange={(cambio) => setUbicacionTexto(cambio.target.value)}
                   placeholder="Ej. Alcorcón o 28922"
                   autoComplete="off"
+                  aria-invalid={errorBusqueda !== ""}
+                  aria-describedby={errorBusqueda ? "error-busqueda-ubicacion" : undefined}
                 />
               </label>
               <label className="campo">
@@ -381,6 +390,8 @@ function App() {
                   step="any"
                   value={radioTexto}
                   onChange={(cambio) => setRadioTexto(cambio.target.value)}
+                  aria-invalid={errorBusqueda !== ""}
+                  aria-describedby={errorBusqueda ? "error-busqueda-ubicacion" : undefined}
                 />
               </label>
               <div className="busqueda-ubicacion__acciones">
@@ -395,7 +406,7 @@ function App() {
               </div>
             </form>
             {errorBusqueda && (
-              <p className="busqueda-ubicacion__error" role="alert">{errorBusqueda}</p>
+              <p id="error-busqueda-ubicacion" className="busqueda-ubicacion__error" role="alert">{errorBusqueda}</p>
             )}
             {busquedaActiva && (
               <p className="busqueda-ubicacion__activa" role="status">{textoBusquedaActiva(busquedaActiva)}</p>
@@ -468,12 +479,19 @@ function App() {
             ) : (
               <div className="estado-pagina" role="status">
                 <p>
-                  {nivelActivo !== "todos"
-                    ? MENSAJE_SIN_EVENTOS_NIVEL
-                    : MENSAJE_SIN_EVENTOS_CATEGORIA}
+                  {busquedaActiva && resultadosUbicacion?.length === 0
+                    ? textoSinResultadosUbicacion(busquedaActiva)
+                    : nivelActivo !== "todos"
+                      ? MENSAJE_SIN_EVENTOS_NIVEL
+                      : MENSAJE_SIN_EVENTOS_CATEGORIA}
                 </p>
-                {(deporteActivo !== "todos" || nivelActivo !== "todos" || consulta.trim() !== "") && (
+                {(deporteActivo !== "todos" || nivelActivo !== "todos" || consulta.trim() !== "" || busquedaActiva !== null) && (
                   <div className="acciones-estado-vacio">
+                    {busquedaActiva && (
+                      <button className="boton boton--secundario" type="button" onClick={quitarBusquedaUbicacion}>
+                        Quitar búsqueda
+                      </button>
+                    )}
                     {nivelActivo !== "todos" && (
                       <button
                         className="boton boton--secundario"
@@ -492,17 +510,19 @@ function App() {
                         Ver todos los deportes
                       </button>
                     )}
-                    <button
-                      className="boton boton--primario"
-                      type="button"
-                      onClick={() => {
-                        setDeporteActivo("todos");
-                        setNivelActivo("todos");
-                        setConsulta("");
-                      }}
-                    >
-                      Restablecer todos los filtros
-                    </button>
+                    {(deporteActivo !== "todos" || nivelActivo !== "todos" || consulta.trim() !== "") && (
+                      <button
+                        className="boton boton--primario"
+                        type="button"
+                        onClick={() => {
+                          setDeporteActivo("todos");
+                          setNivelActivo("todos");
+                          setConsulta("");
+                        }}
+                      >
+                        Restablecer todos los filtros
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

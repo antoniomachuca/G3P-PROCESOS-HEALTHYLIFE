@@ -140,3 +140,33 @@ export function textoDistancia(km: number): string {
 export function textoBusquedaActiva(busqueda: BusquedaUbicacion): string {
   return `Actividades en un radio de ${formatoKm(busqueda.radioKm)} km de ${busqueda.ubicacion.municipio}`;
 }
+
+/** Radio máximo que acepta la API. Debe coincidir con RADIO_MAXIMO_KM de apps/api/src/http/busqueda-ubicacion.ts. */
+export const RADIO_MAXIMO_KM = 100;
+
+/**
+ * Comprueba lo que la persona ha escrito antes de llamar a la API (HU-05).
+ * Devuelve el mensaje de error que hay que mostrar o null si se puede buscar.
+ */
+export function validarBusquedaUbicacion(ubicacion: string, radio: string): string | null {
+  if (ubicacion.trim() === '') {
+    return 'Escribe un municipio o un código postal para buscar.';
+  }
+  const limpio = radio.trim().replace(',', '.');
+  if (!/^-?\d+(\.\d+)?$/.test(limpio)) {
+    return 'Indica el radio en km con un número, por ejemplo 5.';
+  }
+  const km = Number(limpio);
+  if (km <= 0) {
+    return 'El radio debe ser mayor que 0 km.';
+  }
+  if (km > RADIO_MAXIMO_KM) {
+    return `El radio máximo es ${RADIO_MAXIMO_KM} km.`;
+  }
+  return null;
+}
+
+/** Estado vacío de una búsqueda por ubicación sin ninguna actividad dentro del radio. */
+export function textoSinResultadosUbicacion(busqueda: BusquedaUbicacion): string {
+  return `No hay actividades en un radio de ${formatoKm(busqueda.radioKm)} km de ${busqueda.ubicacion.municipio}. Prueba a ampliar el radio o a buscar en otro municipio.`;
+}
