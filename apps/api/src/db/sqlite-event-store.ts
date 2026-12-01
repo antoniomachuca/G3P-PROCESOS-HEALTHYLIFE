@@ -44,6 +44,9 @@ const EVENTO_COLUMNS = `
   organizador_id, community_group_id, routine_id
 `;
 
+// Orden de llegada a la lista de espera. creada_en lleva el offset local, que cambia con el horario de verano.
+const ORDEN_COLA = "unixepoch(creada_en) ASC, rowid ASC";
+
 function eventoDesdeFila(row: EventoRow): Evento {
   return {
     id: row.id,
@@ -169,7 +172,7 @@ export class SqliteEventStore implements EventStore {
          FROM reservas
          WHERE evento_id = ?
            AND estado = 'en_espera'
-           AND (creada_en < ? OR (creada_en = ? AND rowid <= ?))`,
+           AND (unixepoch(creada_en) < unixepoch(?) OR (unixepoch(creada_en) = unixepoch(?) AND rowid <= ?))`,
       )
       .get(eventoId, fila.creada_en, fila.creada_en, fila.orden) as { posicion: number };
     return Number(conteo.posicion);
@@ -183,7 +186,7 @@ export class SqliteEventStore implements EventStore {
         `SELECT id
          FROM reservas
          WHERE evento_id = ? AND usuario_id = ? AND estado = 'en_espera'
-         ORDER BY creada_en ASC, rowid ASC
+         ORDER BY ${ORDEN_COLA}
          LIMIT 1`,
       )
       .get(eventoId, usuario) as { id: string } | undefined;
@@ -196,7 +199,7 @@ export class SqliteEventStore implements EventStore {
         `SELECT id, evento_id, usuario_id, estado, creada_en
          FROM reservas
          WHERE evento_id = ? AND estado = 'en_espera'
-         ORDER BY creada_en ASC, rowid ASC`,
+         ORDER BY ${ORDEN_COLA}`,
       )
       .all(eventoId) as unknown as ReservaRow[];
     return rows.map((row, indice) => ({
@@ -316,14 +319,6 @@ export class SqliteEventStore implements EventStore {
       throw new ErrorDeReserva("usuario_invalido", "El usuario de la reserva es obligatorio");
     }
 
-    const reserva: Reserva = {
-      id: `ins_${randomBytes(8).toString("hex")}`,
-      eventoId,
-      usuarioId: usuario,
-      estado: "en_espera",
-      creadaEn: fechaIsoConOffset(),
-    };
-
     this.db.exec("BEGIN IMMEDIATE");
     try {
       const evento = this.obtenerEvento(eventoId);
@@ -355,7 +350,14 @@ export class SqliteEventStore implements EventStore {
            WHERE id = ? AND plazas_libres > 0 AND estado = 'abierta'`,
         )
         .run(eventoId);
-      reserva.estado = Number(actualizacion.changes) === 1 ? "confirmada" : "en_espera";
+      // creadaEn se fija con el bloqueo ya tomado: antes, quien esperase para escribir adelantaría a otros.
+      const reserva: Reserva = {
+        id: `ins_${randomBytes(8).toString("hex")}`,
+        eventoId,
+        usuarioId: usuario,
+        estado: Number(actualizacion.changes) === 1 ? "confirmada" : "en_espera",
+        creadaEn: fechaIsoConOffset(),
+      };
       this.guardarReserva(reserva);
       const turno = reserva.estado === "en_espera" ? this.calcularTurnoEnEspera(eventoId, reserva.id) : null;
       const plazasDisponibles =
