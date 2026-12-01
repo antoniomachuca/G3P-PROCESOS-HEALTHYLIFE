@@ -1,4 +1,4 @@
-import type { Deporte, Evento, Nivel } from './tipos';
+import type { BusquedaUbicacion, Deporte, Evento, Nivel } from './tipos';
 
 export const NOMBRE_DEPORTE: Record<Deporte, string> = {
   futbol: 'Fútbol',
@@ -65,7 +65,7 @@ export function alternarFiltroNivel(actual: Nivel | 'todos', seleccionado: Nivel
  * Filtra las actividades por modalidad deportiva respetando de forma combinada
  * otros filtros activos como búsqueda/campus o nivel requerido (HU-03 / G3P-14).
  */
-export function filtrarEventosCatalogo(eventos: Evento[], filtros: FiltrosCatalogo = {}): Evento[] {
+export function filtrarEventosCatalogo<T extends Evento>(eventos: T[], filtros: FiltrosCatalogo = {}): T[] {
   const deporte = filtros.deporte ?? 'todos';
   const consulta = (filtros.consulta ?? '').toLowerCase().trim();
   const campus = (filtros.campus ?? '').toLowerCase().trim();
@@ -122,4 +122,21 @@ export function textoInsignia(plazas: number): string {
 export function textoCupo(plazas: number, total: number): string {
   if (plazas <= 0) return `Completa: 0 de ${total} plazas`;
   return plazas === 1 ? `Queda 1 de ${total} plazas` : `Quedan ${plazas} de ${total} plazas`;
+}
+
+/** Radio que aparece rellenado en el buscador de ubicación (HU-05). */
+export const RADIO_POR_DEFECTO_KM = '5';
+
+function formatoKm(km: number): string {
+  return km.toLocaleString('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+}
+
+/** "A 4,2 km" en la tarjeta de un resultado de búsqueda por ubicación. */
+export function textoDistancia(km: number): string {
+  return km === 0 ? 'En el punto de búsqueda' : `A ${formatoKm(km)} km`;
+}
+
+/** "Actividades en un radio de 5 km de Alcorcón" sobre la lista cuando hay una búsqueda por ubicación activa. */
+export function textoBusquedaActiva(busqueda: BusquedaUbicacion): string {
+  return `Actividades en un radio de ${formatoKm(busqueda.radioKm)} km de ${busqueda.ubicacion.municipio}`;
 }
