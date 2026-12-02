@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ApiError, actualizarEvento, buscarEventosPorUbicacion, cancelarInscripcion, cargarEventos, cargarInscripcionesUsuario, reservarPlaza } from "./api";
+import { ApiError, actualizarEvento, buscarEventosPorUbicacion, cancelarEvento, cancelarInscripcion, cargarEventos, cargarInscripcionesUsuario, reservarPlaza } from "./api";
 import type { BusquedaUbicacion, Deporte, Evento, EventoConDistancia, Nivel, ReservaUsuario } from "./tipos";
 import {
   DEPORTES_FILTRO,
@@ -18,6 +18,7 @@ import {
   validarBusquedaUbicacion,
 } from "./formato";
 import { FormularioEvento } from "./FormularioEvento";
+import { BotonCancelarEvento } from "./components/BotonCancelarEvento";
 import { inscripcionCerrada } from "./cancelacion";
 import { BotonCancelarInscripcion } from "./components/BotonCancelarInscripcion";
 import { BotonReserva, formatearTurnoListaEspera } from "./components/BotonReserva";
@@ -210,6 +211,22 @@ function App() {
     }
   }
 
+  // HU-09 / G3P-80: el organizador cancela con motivo. Si la API falla, el error sube al modal, que sigue abierto.
+  async function gestionarCancelacionEvento(eventoId: string, motivo: string) {
+    const cancelado = await cancelarEvento(eventoId, motivo, USUARIO_DEMO);
+    // Se oculta del catálogo activo y se olvida la inscripción local: la API libera las plazas.
+    setEventos((actuales) => actuales.filter((actual) => actual.id !== eventoId));
+    // Con una búsqueda por ubicación activa, la lista sale de sus resultados: también se quita de ahí.
+    setResultadosUbicacion((actuales) => actuales && actuales.filter((actual) => actual.id !== eventoId));
+    setReservas((actuales) => {
+      const nuevo = { ...actuales };
+      delete nuevo[eventoId];
+      return nuevo;
+    });
+    setEventoSeleccionado(null);
+    setAviso({ tipo: "exito", texto: `Actividad «${cancelado.titulo}» cancelada. Se ha informado a los inscritos.` });
+  }
+
   // Con una búsqueda por ubicación activa, la lista parte de sus resultados, pero con los datos
   // más recientes del catálogo (plazas tras reservar o cancelar) y conservando la distancia.
   const eventosBase: Array<Evento & { distanciaKm?: number }> = resultadosUbicacion
@@ -292,13 +309,15 @@ function App() {
               <h1>{eventoSeleccionado.titulo}</h1>
               <p>{eventoSeleccionado.descripcion}</p>
               <span className="nivel">Nivel {eventoSeleccionado.nivel}</span>
-              {!viendoHistorico && (
-                <div className="ficha-titulo__acciones">
+              <div className="ficha-titulo__acciones">
+                {!viendoHistorico && (
                   <button className="boton boton--secundario" type="button" onClick={() => setEditandoId(eventoSeleccionado.id)}>
                     Editar actividad
                   </button>
-                </div>
-              )}
+                )}
+                {/* En el histórico la actividad ya terminó: el botón sale desactivado con la razón (criterio 2 de HU-09). */}
+                <BotonCancelarEvento evento={eventoSeleccionado} onCancelar={gestionarCancelacionEvento} />
+              </div>
             </div>
           </div>
           <div className="ficha-cuerpo">

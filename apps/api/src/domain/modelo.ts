@@ -40,6 +40,8 @@ export type Evento = {
   routineId: string | null;
   /** Ruta o URL de la imagen del evento. Si falta, la interfaz muestra un hueco gris. */
   imagenUrl?: string | null;
+  /** HU-09: motivo que dio el organizador al cancelar. Solo aparece en eventos cancelados. */
+  motivoCancelacion?: string | null;
 };
 
 /** ISO-8601 con offset obligatorio (p. ej. 2026-10-18T10:00:00+02:00 o Z). */

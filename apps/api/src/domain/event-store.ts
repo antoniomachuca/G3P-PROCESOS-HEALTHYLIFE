@@ -32,5 +32,10 @@ export interface EventStore {
   listarReservasPorUsuario(usuarioId: string): Reserva[];
   /** Aplica cambios validados en una transacción y devuelve el evento actualizado. Solo el organizador puede hacerlo. */
   actualizarEvento(id: string, cuerpo: unknown, usuarioId: string, ahora?: Date): Evento;
+  /**
+   * HU-09: el organizador cancela el evento con un motivo. En una transacción pasa el evento a «cancelada»,
+   * cancela sus inscripciones confirmadas y en espera y devuelve las plazas. Devuelve el evento cancelado.
+   */
+  cancelarEvento(id: string, motivo: string, usuarioId: string, ahora?: Date): Evento;
 }
 
