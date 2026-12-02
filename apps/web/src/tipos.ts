@@ -48,3 +48,19 @@ export type ReservaUsuario = {
   turno?: number | null;
 };
 
+
+/** Punto de partida de una búsqueda por ubicación (GET /api/v1/events?ubicacion=&radioKm=). */
+export type UbicacionBuscada = {
+  tipo: "municipio" | "codigoPostal";
+  municipio: string;
+  lat: number;
+  lng: number;
+};
+
+export type BusquedaUbicacion = {
+  ubicacion: UbicacionBuscada;
+  radioKm: number;
+};
+
+/** Evento devuelto por la búsqueda por ubicación: añade la distancia en km al punto buscado. */
+export type EventoConDistancia = Evento & { distanciaKm: number };

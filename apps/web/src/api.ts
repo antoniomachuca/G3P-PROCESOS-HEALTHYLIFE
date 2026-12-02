@@ -1,13 +1,16 @@
 import type { CuerpoActualizacion } from "./edicion";
-import type { EstadoReserva, Evento, ReservaUsuario, ResultadoReserva } from "./tipos";
+import type { BusquedaUbicacion, EstadoReserva, Evento, EventoConDistancia, ReservaUsuario, ResultadoReserva } from "./tipos";
 
 export class ApiError extends Error {
   readonly status: number;
+  /** Código estable que envía la API en algunos errores (p. ej. "ubicacion_desconocida"). */
+  readonly codigo?: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, codigo?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.codigo = codigo;
   }
 }
 
@@ -19,6 +22,23 @@ export async function cargarEventos(): Promise<Evento[]> {
 
   const datos = (await respuesta.json()) as { eventos: Evento[] };
   return datos.eventos;
+}
+
+/**
+ * HU-05: eventos activos cuya instalación está dentro del radio (km) de un municipio o código postal.
+ * Los textos se envían tal cual los escribió la persona; la API los valida y responde 400 con { codigo, mensaje }.
+ */
+export async function buscarEventosPorUbicacion(
+  ubicacion: string,
+  radioKm: string,
+): Promise<{ eventos: EventoConDistancia[]; busqueda: BusquedaUbicacion }> {
+  const consulta = new URLSearchParams({ ubicacion: ubicacion.trim(), radioKm: radioKm.trim() });
+  const respuesta = await fetch(`/api/v1/events?${consulta.toString()}`);
+  if (!respuesta.ok) {
+    const cuerpo = (await respuesta.json().catch(() => ({}))) as { mensaje?: string; codigo?: string };
+    throw new ApiError(respuesta.status, cuerpo.mensaje || "No se ha podido completar la búsqueda por ubicación.", cuerpo.codigo);
+  }
+  return (await respuesta.json()) as { eventos: EventoConDistancia[]; busqueda: BusquedaUbicacion };
 }
 
 /** Lee un evento de la base con sus datos actuales (GET /api/v1/events/{id}). */

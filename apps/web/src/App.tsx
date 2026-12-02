@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { ApiError, actualizarEvento, cancelarInscripcion, cargarEventos, cargarInscripcionesUsuario, reservarPlaza } from "./api";
-import type { Deporte, Evento, Nivel, ReservaUsuario } from "./tipos";
+import { useEffect, useState, type FormEvent } from "react";
+import { ApiError, actualizarEvento, buscarEventosPorUbicacion, cancelarInscripcion, cargarEventos, cargarInscripcionesUsuario, reservarPlaza } from "./api";
+import type { BusquedaUbicacion, Deporte, Evento, EventoConDistancia, Nivel, ReservaUsuario } from "./tipos";
 import {
   DEPORTES_FILTRO,
   MENSAJE_SIN_EVENTOS_CATEGORIA,
@@ -8,9 +8,14 @@ import {
   NIVELES_FILTRO,
   NOMBRE_DEPORTE,
   NOMBRE_NIVEL,
+  RADIO_POR_DEFECTO_KM,
   alternarFiltroDeporte,
   alternarFiltroNivel,
   filtrarEventosCatalogo,
+  textoBusquedaActiva,
+  textoDistancia,
+  textoSinResultadosUbicacion,
+  validarBusquedaUbicacion,
 } from "./formato";
 import { FormularioEvento } from "./FormularioEvento";
 import { inscripcionCerrada } from "./cancelacion";
@@ -60,6 +65,12 @@ function App() {
   const [reservas, setReservas] = useState<Record<string, ReservaUsuario>>({});
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [scrollPrevio, setScrollPrevio] = useState(0);
+  const [ubicacionTexto, setUbicacionTexto] = useState("");
+  const [radioTexto, setRadioTexto] = useState(RADIO_POR_DEFECTO_KM);
+  const [buscando, setBuscando] = useState(false);
+  const [errorBusqueda, setErrorBusqueda] = useState("");
+  const [resultadosUbicacion, setResultadosUbicacion] = useState<EventoConDistancia[] | null>(null);
+  const [busquedaActiva, setBusquedaActiva] = useState<BusquedaUbicacion | null>(null);
 
   async function actualizarCatalogo() {
     setCargando(true);
@@ -73,6 +84,38 @@ function App() {
     } finally {
       setCargando(false);
     }
+  }
+
+  // HU-05: busca por municipio o código postal y radio en km. Los textos los valida la API.
+  async function buscarPorUbicacion(envio: FormEvent<HTMLFormElement>) {
+    envio.preventDefault();
+    if (buscando) return;
+    const problema = validarBusquedaUbicacion(ubicacionTexto, radioTexto);
+    if (problema) {
+      setErrorBusqueda(problema);
+      return;
+    }
+    setBuscando(true);
+    setErrorBusqueda("");
+    try {
+      const resultado = await buscarEventosPorUbicacion(ubicacionTexto, radioTexto);
+      setResultadosUbicacion(resultado.eventos);
+      setBusquedaActiva(resultado.busqueda);
+    } catch (error) {
+      setResultadosUbicacion(null);
+      setBusquedaActiva(null);
+      setErrorBusqueda(
+        error instanceof ApiError ? error.message : "No se pudo conectar con el servicio de actividades. Comprueba que la API esté iniciada.",
+      );
+    } finally {
+      setBuscando(false);
+    }
+  }
+
+  function quitarBusquedaUbicacion() {
+    setResultadosUbicacion(null);
+    setBusquedaActiva(null);
+    setErrorBusqueda("");
   }
 
   useEffect(() => {
@@ -167,7 +210,15 @@ function App() {
     }
   }
 
-  const eventosFiltrados = filtrarEventosCatalogo(eventos, {
+  // Con una búsqueda por ubicación activa, la lista parte de sus resultados, pero con los datos
+  // más recientes del catálogo (plazas tras reservar o cancelar) y conservando la distancia.
+  const eventosBase: Array<Evento & { distanciaKm?: number }> = resultadosUbicacion
+    ? resultadosUbicacion.map((resultado) => ({
+        ...(eventos.find((actual) => actual.id === resultado.id) ?? resultado),
+        distanciaKm: resultado.distanciaKm,
+      }))
+    : eventos;
+  const eventosFiltrados = filtrarEventosCatalogo(eventosBase, {
     deporte: deporteActivo,
     nivel: nivelActivo,
     consulta,
@@ -359,6 +410,48 @@ function App() {
               <span className="sr-only">Buscar actividad, instalación o campus</span>
               <input value={consulta} onChange={(evento) => setConsulta(evento.target.value)} placeholder="Buscar actividad, instalación o campus" />
             </label>
+            <form className="busqueda-ubicacion" onSubmit={(envio) => void buscarPorUbicacion(envio)} noValidate aria-label="Buscar por ubicación">
+              <label className="campo">
+                <span className="campo__etiqueta">Municipio o código postal</span>
+                <input
+                  value={ubicacionTexto}
+                  onChange={(cambio) => setUbicacionTexto(cambio.target.value)}
+                  placeholder="Ej. Alcorcón o 28922"
+                  autoComplete="off"
+                  aria-invalid={errorBusqueda !== ""}
+                  aria-describedby={errorBusqueda ? "error-busqueda-ubicacion" : undefined}
+                />
+              </label>
+              <label className="campo">
+                <span className="campo__etiqueta">Radio (km)</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  value={radioTexto}
+                  onChange={(cambio) => setRadioTexto(cambio.target.value)}
+                  aria-invalid={errorBusqueda !== ""}
+                  aria-describedby={errorBusqueda ? "error-busqueda-ubicacion" : undefined}
+                />
+              </label>
+              <div className="busqueda-ubicacion__acciones">
+                <button className="boton boton--primario" type="submit" disabled={buscando || ubicacionTexto.trim() === ""}>
+                  {buscando ? "Buscando..." : "Buscar"}
+                </button>
+                {busquedaActiva && (
+                  <button className="boton boton--secundario" type="button" onClick={quitarBusquedaUbicacion}>
+                    Quitar búsqueda
+                  </button>
+                )}
+              </div>
+            </form>
+            {errorBusqueda && (
+              <p id="error-busqueda-ubicacion" className="busqueda-ubicacion__error" role="alert">{errorBusqueda}</p>
+            )}
+            {busquedaActiva && (
+              <p className="busqueda-ubicacion__activa" role="status">{textoBusquedaActiva(busquedaActiva)}</p>
+            )}
+
             <div className="filtros-seccion">
               <div className="filtros-grupo">
                 <span className="filtros-grupo__etiqueta">Modalidad deportiva:</span>
@@ -426,12 +519,19 @@ function App() {
             ) : (
               <div className="estado-pagina" role="status">
                 <p>
-                  {nivelActivo !== "todos"
-                    ? MENSAJE_SIN_EVENTOS_NIVEL
-                    : MENSAJE_SIN_EVENTOS_CATEGORIA}
+                  {busquedaActiva && resultadosUbicacion?.length === 0
+                    ? textoSinResultadosUbicacion(busquedaActiva)
+                    : nivelActivo !== "todos"
+                      ? MENSAJE_SIN_EVENTOS_NIVEL
+                      : MENSAJE_SIN_EVENTOS_CATEGORIA}
                 </p>
-                {(deporteActivo !== "todos" || nivelActivo !== "todos" || consulta.trim() !== "") && (
+                {(deporteActivo !== "todos" || nivelActivo !== "todos" || consulta.trim() !== "" || busquedaActiva !== null) && (
                   <div className="acciones-estado-vacio">
+                    {busquedaActiva && (
+                      <button className="boton boton--secundario" type="button" onClick={quitarBusquedaUbicacion}>
+                        Quitar búsqueda
+                      </button>
+                    )}
                     {nivelActivo !== "todos" && (
                       <button
                         className="boton boton--secundario"
@@ -450,17 +550,19 @@ function App() {
                         Ver todos los deportes
                       </button>
                     )}
-                    <button
-                      className="boton boton--primario"
-                      type="button"
-                      onClick={() => {
-                        setDeporteActivo("todos");
-                        setNivelActivo("todos");
-                        setConsulta("");
-                      }}
-                    >
-                      Restablecer todos los filtros
-                    </button>
+                    {(deporteActivo !== "todos" || nivelActivo !== "todos" || consulta.trim() !== "") && (
+                      <button
+                        className="boton boton--primario"
+                        type="button"
+                        onClick={() => {
+                          setDeporteActivo("todos");
+                          setNivelActivo("todos");
+                          setConsulta("");
+                        }}
+                      >
+                        Restablecer todos los filtros
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -488,7 +590,7 @@ function TarjetaEvento({
   onReservar,
   onConfirmarCancelacion,
 }: {
-  evento: Evento;
+  evento: Evento & { distanciaKm?: number };
   reservando: boolean;
   reserva?: ReservaUsuario;
   onAbrir: () => void;
@@ -510,6 +612,7 @@ function TarjetaEvento({
         <div className="detalle-breve">
           <span>{fechaCompleta(evento.inicio)} · {hora(evento.inicio)}</span>
           <span>{evento.lugar.nombre}</span>
+          {evento.distanciaKm !== undefined && <span className="distancia">{textoDistancia(evento.distanciaKm)}</span>}
         </div>
         <div className="ocupacion">
           <div className="ocupacion__texto"><span>Plazas disponibles</span><strong>{evento.plazasDisponibles} de {evento.aforoMaximo}</strong></div>

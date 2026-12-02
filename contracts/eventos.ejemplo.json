@@ -1,8 +1,7 @@
 {
   "version": "1",
   "modulo": "E3",
-  "descripcion": "Mock de intercambio del Equipo 3. El listado de eventos usa la clave eventos. userId pertenece a E1, communityGroupId a E4 y routineId a E5: son strings opacos. imagenUrl es la ruta o URL de la imagen del evento (puede ser null). aforoMinimo (entero >= 1 y <= aforoMaximo) y fechaLimiteInscripcion (ISO-8601 con offset anterior a inicio) son opcionales (pueden ser null). ejemploReserva es la respuesta de POST /api/v1/events/{id}/reservations y no forma parte del listado.",
-
+  "descripcion": "Mock de intercambio del Equipo 3. El listado de eventos usa la clave eventos. userId pertenece a E1, communityGroupId a E4 y routineId a E5: son strings opacos. imagenUrl es la ruta o URL de la imagen del evento (puede ser null). aforoMinimo (entero >= 1 y <= aforoMaximo) y fechaLimiteInscripcion (ISO-8601 con offset anterior a inicio) son opcionales (pueden ser null). ejemploReserva es la respuesta de POST /api/v1/events/{id}/reservations y no forma parte del listado. ejemploBusquedaUbicacion documenta GET /api/v1/events?ubicacion=&radioKm= (HU-05): los eventos son los mismos que en el listado más distanciaKm (km en línea recta al punto buscado, un decimal), y la respuesta añade busqueda.",
   "eventos": [
     {
       "id": "evt_001",
@@ -127,6 +126,42 @@
         "enrolled": true
       }
     ]
+  },
+  "ejemploBusquedaUbicacion": {
+    "peticion": "GET /api/v1/events?ubicacion=Alcorcón&radioKm=5",
+    "ubicacion": "municipio o código postal de 5 cifras; se ignoran mayúsculas y tildes",
+    "radioKm": "número mayor que 0 y de hasta 100; admite coma o punto decimal",
+    "respuesta": {
+      "eventos": [
+        {
+          "id": "evt_001",
+          "titulo": "Pádel de iniciación en el campus",
+          "distanciaKm": 0
+        }
+      ],
+      "busqueda": {
+        "ubicacion": {
+          "tipo": "municipio",
+          "municipio": "Alcorcón",
+          "lat": 40.3406,
+          "lng": -3.8264
+        },
+        "radioKm": 5
+      }
+    },
+    "errores400": [
+      {
+        "codigo": "ubicacion_requerida",
+        "cuando": "llega radioKm sin ubicacion"
+      },
+      {
+        "codigo": "ubicacion_desconocida",
+        "cuando": "el municipio o código postal no existe"
+      },
+      {
+        "codigo": "radio_invalido",
+        "cuando": "radio 0, negativo, no numérico, vacío o mayor de 100"
+      }
+    ]
   }
 }
-

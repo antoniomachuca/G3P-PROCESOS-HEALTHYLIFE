@@ -9,8 +9,10 @@ import {
   esDeporteValido,
   esNivelValido,
   eventosActivos,
+  eventosEnRadio,
   filtrarCatalogo,
 } from "../domain/catalogo.ts";
+import { leerBusquedaUbicacion } from "./busqueda-ubicacion.ts";
 import { manejarEventosUsuario } from "./eventos-usuario.ts";
 
 const ORIGEN_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/;
@@ -49,9 +51,19 @@ export function manejarReservas(
       return;
     }
     const campus = url.searchParams.get("campus")?.trim() ?? "";
+    const busqueda = leerBusquedaUbicacion(url.searchParams);
+    if (busqueda.tipo === "error") {
+      responder(res, 400, busqueda.cuerpo);
+      return;
+    }
     const activos = eventosActivos(store.listarEventos(), ahora);
-    const eventos = filtrarCatalogo(activos, { deporte, nivel, campus });
-    responder(res, 200, { eventos });
+    const filtrados = filtrarCatalogo(activos, { deporte, nivel, campus });
+    if (busqueda.tipo === "ok") {
+      const eventos = eventosEnRadio(filtrados, busqueda.ubicacion, busqueda.radioKm);
+      responder(res, 200, { eventos, busqueda: { ubicacion: busqueda.ubicacion, radioKm: busqueda.radioKm } });
+      return;
+    }
+    responder(res, 200, { eventos: filtrados });
     return;
   }
 
