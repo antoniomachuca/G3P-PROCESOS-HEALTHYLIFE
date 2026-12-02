@@ -94,24 +94,110 @@ test("POST /api/v1/events/{id}/reservations devuelve la plaza confirmada", async
     method: "POST",
     headers: { "X-User-Id": "usr_mock_010", Origin: "http://localhost:5173" },
   });
-  const cuerpoConfirmada = (await confirmada.json()) as { estado: string; plazasDisponibles: number };
+  const cuerpoConfirmada = (await confirmada.json()) as { estado: string; plazasDisponibles: number; turno: number | null };
   assert.equal(confirmada.status, 201);
   assert.equal(confirmada.headers.get("access-control-allow-origin"), "http://localhost:5173");
   assert.equal(cuerpoConfirmada.estado, "confirmada");
   assert.equal(cuerpoConfirmada.plazasDisponibles, 0);
+  assert.equal(cuerpoConfirmada.turno, null);
 
   const espera = await fetch(`http://127.0.0.1:${puerto}/api/v1/events/evt_test/reservations`, {
     method: "POST",
     headers: { "X-User-Id": "usr_mock_011" },
   });
-  const cuerpoEspera = (await espera.json()) as { estado: string; plazasDisponibles: number };
+  const cuerpoEspera = (await espera.json()) as { estado: string; plazasDisponibles: number; turno: number | null };
   assert.equal(espera.status, 201);
   assert.equal(cuerpoEspera.estado, "en_espera");
   assert.equal(cuerpoEspera.plazasDisponibles, 0);
+  assert.equal(cuerpoEspera.turno, 1);
 
   const sinUsuario = await fetch(`http://127.0.0.1:${puerto}/api/v1/events/evt_test/reservations`, { method: "POST" });
   assert.equal(sinUsuario.status, 400);
   servidor.close();
+});
+
+test("G3P-102: la lista de espera asigna turnos FIFO, evita duplicados y expone el turno en GET /api/v1/me/reservations", async () => {
+  const store = almacen();
+  store.guardarEvento(eventoDePrueba({ id: "evt_cola", aforoMaximo: 1, plazasDisponibles: 1 }));
+  const servidor = createServer((req, res) => {
+    manejarReservas(store, req, res);
+  });
+  await escuchar(servidor);
+  const puerto = (servidor.address() as AddressInfo).port;
+  const base = `http://127.0.0.1:${puerto}`;
+
+  try {
+    const rConfirmada = await fetch(`${base}/api/v1/events/evt_cola/reservations`, {
+      method: "POST",
+      headers: { "X-User-Id": "usr_1" },
+    });
+    assert.equal(rConfirmada.status, 201);
+    assert.equal(((await rConfirmada.json()) as { turno: number | null }).turno, null);
+
+    // Duplicado sobre reserva confirmada -> 409
+    const rDupConfirmada = await fetch(`${base}/api/v1/events/evt_cola/reservations`, {
+      method: "POST",
+      headers: { "X-User-Id": "usr_1" },
+    });
+    assert.equal(rDupConfirmada.status, 409);
+
+    // Cola FIFO: usr_2 recibe Turno #1 y usr_3 recibe Turno #2
+    const rEspera1 = await fetch(`${base}/api/v1/events/evt_cola/reservations`, {
+      method: "POST",
+      headers: { "X-User-Id": "usr_2" },
+    });
+    const cuerpo1 = (await rEspera1.json()) as { estado: string; turno: number };
+    assert.equal(rEspera1.status, 201);
+    assert.equal(cuerpo1.estado, "en_espera");
+    assert.equal(cuerpo1.turno, 1);
+
+    const rEspera2 = await fetch(`${base}/api/v1/events/evt_cola/reservations`, {
+      method: "POST",
+      headers: { "X-User-Id": "usr_3" },
+    });
+    const cuerpo2 = (await rEspera2.json()) as { estado: string; turno: number };
+    assert.equal(rEspera2.status, 201);
+    assert.equal(cuerpo2.estado, "en_espera");
+    assert.equal(cuerpo2.turno, 2);
+
+    // Duplicado sobre lista de espera -> 409 y no altera los turnos
+    const rDupEspera = await fetch(`${base}/api/v1/events/evt_cola/reservations`, {
+      method: "POST",
+      headers: { "X-User-Id": "usr_2" },
+    });
+    assert.equal(rDupEspera.status, 409);
+    assert.equal(store.obtenerTurnoListaEspera("evt_cola", "usr_3"), 2);
+
+    // Consulta de reservas activas del usuario devuelve el estado y turno en vivo
+    const misReservas = await fetch(`${base}/api/v1/me/reservations`, {
+      headers: { "X-User-Id": "usr_3" },
+    });
+    assert.equal(misReservas.status, 200);
+    const cuerpoMis = (await misReservas.json()) as { reservas: Array<{ eventoId: string; estado: string; turno: number | null }> };
+    assert.equal(cuerpoMis.reservas.length, 1);
+    assert.equal(cuerpoMis.reservas[0].eventoId, "evt_cola");
+    assert.equal(cuerpoMis.reservas[0].estado, "en_espera");
+    assert.equal(cuerpoMis.reservas[0].turno, 2);
+
+    // Si usr_2 se da de baja de la cola, usr_3 pasa automáticamente a Turno #1
+    store.cancelarReserva("evt_cola", "usr_2");
+    assert.equal(store.obtenerTurnoListaEspera("evt_cola", "usr_3"), 1);
+
+    // El índice único en SQLite impide duplicados activos incluso saltándose reservar()
+    assert.throws(
+      () =>
+        store.guardarReserva({
+          id: "ins_duplicada_directa",
+          eventoId: "evt_cola",
+          usuarioId: "usr_3",
+          estado: "en_espera",
+          creadaEn: "2026-11-29T18:00:00+01:00",
+        }),
+      /UNIQUE constraint failed/,
+    );
+  } finally {
+    servidor.close();
+  }
 });
 
 test("GET /api/v1/events lista eventos abiertos y no finalizados", async () => {
