@@ -1,13 +1,16 @@
 import type { CuerpoActualizacion } from "./edicion";
-import type { EstadoReserva, Evento, Notificacion, ResultadoReserva } from "./tipos";
+import type { BusquedaUbicacion, EstadoReserva, Evento, EventoConDistancia, Notificacion, ReservaUsuario, ResultadoReserva } from "./tipos";
 
 export class ApiError extends Error {
   readonly status: number;
+  /** Código estable que envía la API en algunos errores (p. ej. "ubicacion_desconocida"). */
+  readonly codigo?: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, codigo?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.codigo = codigo;
   }
 }
 
@@ -19,6 +22,23 @@ export async function cargarEventos(): Promise<Evento[]> {
 
   const datos = (await respuesta.json()) as { eventos: Evento[] };
   return datos.eventos;
+}
+
+/**
+ * HU-05: eventos activos cuya instalación está dentro del radio (km) de un municipio o código postal.
+ * Los textos se envían tal cual los escribió la persona; la API los valida y responde 400 con { codigo, mensaje }.
+ */
+export async function buscarEventosPorUbicacion(
+  ubicacion: string,
+  radioKm: string,
+): Promise<{ eventos: EventoConDistancia[]; busqueda: BusquedaUbicacion }> {
+  const consulta = new URLSearchParams({ ubicacion: ubicacion.trim(), radioKm: radioKm.trim() });
+  const respuesta = await fetch(`/api/v1/events?${consulta.toString()}`);
+  if (!respuesta.ok) {
+    const cuerpo = (await respuesta.json().catch(() => ({}))) as { mensaje?: string; codigo?: string };
+    throw new ApiError(respuesta.status, cuerpo.mensaje || "No se ha podido completar la búsqueda por ubicación.", cuerpo.codigo);
+  }
+  return (await respuesta.json()) as { eventos: EventoConDistancia[]; busqueda: BusquedaUbicacion };
 }
 
 /** Lee un evento de la base con sus datos actuales (GET /api/v1/events/{id}). */
@@ -87,15 +107,27 @@ export async function cancelarInscripcion(
   return cuerpo as { id: string; eventoId: string; usuarioId: string; estado: string; plazasDisponibles: number; mensaje: string };
 }
 
-export async function cargarInscripcionesUsuario(usuarioId: string): Promise<Record<string, EstadoReserva>> {
+export async function cargarInscripcionesUsuario(usuarioId: string): Promise<Record<string, ReservaUsuario>> {
   try {
-    const respuesta = await fetch(`/api/v1/users/${encodeURIComponent(usuarioId)}/events?only_enrolled=true`);
+    const respuesta = await fetch("/api/v1/me/reservations", {
+      headers: { "X-User-Id": usuarioId },
+    });
     if (!respuesta.ok) return {};
-    const datos = (await respuesta.json()) as { events?: Array<{ event_id?: string; id?: string }> };
-    const mapa: Record<string, EstadoReserva> = {};
-    for (const e of datos.events || []) {
-      const id = e.event_id || e.id;
-      if (id) mapa[id] = "confirmada";
+    const datos = (await respuesta.json()) as {
+      reservas?: Array<{
+        eventoId?: string;
+        estado?: EstadoReserva;
+        turno?: number | null;
+      }>;
+    };
+    const mapa: Record<string, ReservaUsuario> = {};
+    for (const r of datos.reservas || []) {
+      if (r.eventoId && (r.estado === "confirmada" || r.estado === "en_espera")) {
+        mapa[r.eventoId] = {
+          estado: r.estado,
+          turno: typeof r.turno === "number" && Number.isInteger(r.turno) && r.turno > 0 ? r.turno : null,
+        };
+      }
     }
     return mapa;
   } catch {

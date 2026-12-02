@@ -114,6 +114,20 @@ HU-21 (G3P-46): `GET /api/v1/me/events/history` devuelve `{ "eventos": [...] }` 
 curl http://127.0.0.1:3001/api/v1/me/events/history -H 'X-User-Id: usr_mock_010'
 ```
 
+HU-11 (G3P-22 / G3P-97 / G3P-98): el modelo, la migración SQLite (`002_aforo_minimo_y_fecha_limite.sql`), el contrato (`contracts/eventos.ejemplo.json`), la API (`POST`/`GET`/`PATCH /api/v1/events`) y los formularios de publicación y edición admiten los campos opcionales `aforoMinimo` (entero `>= 1` y `<= aforoMaximo`) y `fechaLimiteInscripcion` (ISO-8601 con offset anterior al `inicio` del evento). Al alcanzarse o superarse `fechaLimiteInscripcion`, el evento cierra automáticamente nuevas inscripciones (`POST .../reservations`) y cancelaciones directas (`DELETE`/`PATCH .../reservations`), respondiendo `400` en español e inhabilitando ambas acciones en la interfaz web.
+
+HU-05 (G3P-75): los municipios y códigos postales que entiende el buscador están en `apps/api/src/domain/ubicaciones.ts`, con sus coordenadas. `resolverUbicacion(texto)` convierte un municipio (sin distinguir mayúsculas ni tildes) o un código postal de 5 cifras en `lat` y `lng`, o devuelve `null` si no lo conoce. Las coordenadas son el centro aproximado de cada municipio, y un código postal se resuelve al centro de su municipio. Los municipios de `data/eventos.json` usan las mismas coordenadas que la semilla.
+
+HU-05 (G3P-76): `GET /api/v1/events?ubicacion=<municipio o código postal>&radioKm=<km>` devuelve `{ "eventos": [...], "busqueda": { "ubicacion", "radioKm" } }` con los eventos activos cuya instalación está a `radioKm` o menos del punto buscado. Cada evento añade `distanciaKm` (línea recta, un decimal). Se combina con `deporte`, `nivel` y `campus`; sin `ubicacion` ni `radioKm` el catálogo responde como siempre. Un municipio o código postal desconocido, un radio 0, negativo, no numérico o mayor de 100 km, o un `radioKm` sin `ubicacion`, responden `400` con `{ "codigo", "mensaje" }` (`ubicacion_desconocida`, `radio_invalido`, `ubicacion_requerida`).
+
+```bash
+curl "http://127.0.0.1:3001/api/v1/events?ubicacion=Alcorc%C3%B3n&radioKm=5"
+```
+
+HU-05 (G3P-77): el catálogo web tiene un buscador con **Municipio o código postal**, **Radio (km)** (5 por defecto) y el botón **Buscar**. Con una búsqueda activa, la lista muestra los resultados con su distancia en cada tarjeta, se sigue pudiendo filtrar por deporte y nivel, y **Quitar búsqueda** vuelve al catálogo completo.
+
+HU-05 (G3P-78): el buscador valida antes de llamar a la API (ubicación vacía, radio 0, negativo, no numérico o mayor de 100 km) y muestra el motivo en un aviso. Un municipio desconocido muestra el mensaje de la API. Si no hay actividades dentro del radio, la lista explica que no hay resultados y ofrece **Quitar búsqueda**. `contracts/eventos.ejemplo.json` recoge el ejemplo de petición, respuesta y errores (`ejemploBusquedaUbicacion`).
+
 HU-18 (G3P-84 y G3P-85): al arrancar con `npm start`, la API revisa cada 60 s (y una vez al arrancar) qué reservas `confirmada` de eventos `abierta` empiezan dentro de 24 h o menos, y guarda para cada una un aviso `recordatorio_24h` en la tabla `notificaciones` (migración `003_notificaciones.sql`, identificadores `ntf_`). El aviso lleva el título del evento, la fecha y hora de inicio en hora de Madrid (aunque el contenedor corra en UTC), el punto de encuentro, el lugar y el material, o «No hace falta material específico» si no hay. `UNIQUE (reserva_id, tipo)` impide que dos ciclos o dos procesos generen dos avisos para la misma reserva. No se envían correos ni notificaciones push: el aviso se consulta en la API.
 
 `GET /api/v1/me/notifications` devuelve `{ "notificaciones": [...] }` con los recordatorios del usuario de eventos que aún no han empezado, ordenados por `inicio`; cuando el evento empieza, el aviso deja de salir. El usuario llega en la cabecera `X-User-Id` (sin ella responde `400` con `mensaje`). La forma está en `contracts/notificaciones.ejemplo.json`.

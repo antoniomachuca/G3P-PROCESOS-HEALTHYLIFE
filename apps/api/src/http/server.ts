@@ -36,7 +36,7 @@ const esPrincipal = process.argv[1] !== undefined && fileURLToPath(import.meta.u
 if (esPrincipal) {
   const { store, notificaciones } = crearAlmacenes();
   const servidor = createServer((req, res) => {
-    manejarReservas(store, req, res, notificaciones);
+    manejarReservas(store, req, res, undefined, notificaciones);
   });
   servidor.listen(PUERTO, "0.0.0.0", () => {
     console.log(`API de eventos y reservas en http://127.0.0.1:${PUERTO}/api/v1/events`);

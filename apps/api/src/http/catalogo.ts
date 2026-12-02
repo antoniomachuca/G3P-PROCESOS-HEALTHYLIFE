@@ -1,12 +1,13 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { esDeporteValido, esNivelValido, eventosActivos, filtrarCatalogo } from "../domain/catalogo.ts";
+import { esDeporteValido, esNivelValido, eventosActivos, eventosEnRadio, filtrarCatalogo } from "../domain/catalogo.ts";
 import type { Evento } from "../domain/modelo.ts";
+import { leerBusquedaUbicacion } from "./busqueda-ubicacion.ts";
 
 export type LectorEventos = { listarEventos(): Evento[] };
 
 const ORIGEN_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/;
 
-/** GET /api/v1/events → { eventos: [...] } solo con el catálogo activo (admite ?deporte=, ?nivel=, ?campus=). */
+/** GET /api/v1/events → { eventos: [...] } solo con el catálogo activo (admite ?deporte=, ?nivel=, ?campus=, ?ubicacion= y ?radioKm=). */
 export function manejarCatalogo(
   store: LectorEventos,
   req: IncomingMessage,
@@ -44,10 +45,21 @@ export function manejarCatalogo(
 
   const campus = url.searchParams.get("campus")?.trim() ?? "";
 
+  const busqueda = leerBusquedaUbicacion(url.searchParams);
+  if (busqueda.tipo === "error") {
+    responder(res, 400, busqueda.cuerpo);
+    return;
+  }
+
   try {
     const activos = eventosActivos(store.listarEventos(), ahora);
-    const eventos = filtrarCatalogo(activos, { deporte, nivel, campus });
-    responder(res, 200, { eventos });
+    const filtrados = filtrarCatalogo(activos, { deporte, nivel, campus });
+    if (busqueda.tipo === "ok") {
+      const eventos = eventosEnRadio(filtrados, busqueda.ubicacion, busqueda.radioKm);
+      responder(res, 200, { eventos, busqueda: { ubicacion: busqueda.ubicacion, radioKm: busqueda.radioKm } });
+      return;
+    }
+    responder(res, 200, { eventos: filtrados });
   } catch {
     responder(res, 500, { mensaje: "No se ha podido cargar el catálogo de eventos" });
   }

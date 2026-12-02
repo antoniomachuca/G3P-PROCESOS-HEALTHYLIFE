@@ -1,4 +1,5 @@
 import { DEPORTES, NIVELES, type Deporte, type Evento, type Nivel } from "./modelo.ts";
+import type { Ubicacion } from "./ubicaciones.ts";
 
 export type CriteriosFiltroCatalogo = {
   deporte?: string | null;
@@ -62,4 +63,38 @@ export function filtrarCatalogo(eventos: Evento[], criterios: CriteriosFiltroCat
     }
     return true;
   });
+}
+
+const RADIO_TIERRA_KM = 6371;
+
+function aRadianes(grados: number): number {
+  return (grados * Math.PI) / 180;
+}
+
+/** Distancia en línea recta sobre la superficie terrestre entre dos puntos (fórmula de haversine), en km. */
+export function distanciaKm(origen: { lat: number; lng: number }, destino: { lat: number; lng: number }): number {
+  const dLat = aRadianes(destino.lat - origen.lat);
+  const dLng = aRadianes(destino.lng - origen.lng);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(aRadianes(origen.lat)) * Math.cos(aRadianes(destino.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * RADIO_TIERRA_KM * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
+export type EventoConDistancia = Evento & { distanciaKm: number };
+
+/**
+ * Búsqueda por ubicación (HU-05): deja los eventos cuya instalación está a `radioKm` o menos
+ * del punto de búsqueda (el borde cuenta como dentro). Mantiene el orden de entrada y añade
+ * `distanciaKm`, redondeada a un decimal solo para mostrarla; la comparación usa la distancia exacta.
+ */
+export function eventosEnRadio(eventos: Evento[], origen: Pick<Ubicacion, "lat" | "lng">, radioKm: number): EventoConDistancia[] {
+  const resultado: EventoConDistancia[] = [];
+  for (const evento of eventos) {
+    const distancia = distanciaKm(origen, evento.lugar);
+    if (distancia <= radioKm) {
+      resultado.push({ ...evento, distanciaKm: Math.round(distancia * 10) / 10 });
+    }
+  }
+  return resultado;
 }

@@ -91,7 +91,7 @@ async function pedirAvisos(
   ahora: Date,
 ): Promise<{ status: number; cuerpo: { notificaciones: { reservaId: string; mensaje: string }[] } }> {
   const server: Server = createServer((req, res) => {
-    manejarReservas(eventos, req, res, notificaciones);
+    manejarReservas(eventos, req, res, undefined, notificaciones);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = (server.address() as AddressInfo).port;

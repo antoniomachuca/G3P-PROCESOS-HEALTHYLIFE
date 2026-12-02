@@ -15,7 +15,9 @@ const INICIO = "2026-12-01T10:00:00+01:00";
 const FIN = "2026-12-01T11:00:00+01:00";
 
 function evento(id: string, cambios: Partial<Evento> = {}): Evento {
-  return { ...semilla.eventos[0], id, inicio: INICIO, fin: FIN, estado: "abierta", ...cambios };
+  // Sin la fecha límite de la semilla (HU-11): si no, el almacén cerraría las reservas del test.
+  const { fechaLimiteInscripcion: _sinLimite, ...base } = semilla.eventos[0];
+  return { ...base, id, inicio: INICIO, fin: FIN, estado: "abierta", ...cambios };
 }
 
 function reserva(id: string, eventoId: string, estado: Reserva["estado"] = "confirmada"): Reserva {

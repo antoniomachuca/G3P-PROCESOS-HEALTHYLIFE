@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { ApiError, actualizarEvento, cancelarInscripcion, cargarEventos, cargarInscripcionesUsuario, reservarPlaza } from "./api";
-import type { Deporte, EstadoReserva, Evento, Nivel } from "./tipos";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ApiError, actualizarEvento, buscarEventosPorUbicacion, cancelarInscripcion, cargarEventos, cargarInscripcionesUsuario, reservarPlaza } from "./api";
+import type { BusquedaUbicacion, Deporte, Evento, EventoConDistancia, Nivel, ReservaUsuario } from "./tipos";
 import {
   DEPORTES_FILTRO,
   MENSAJE_SIN_EVENTOS_CATEGORIA,
@@ -8,12 +8,19 @@ import {
   NIVELES_FILTRO,
   NOMBRE_DEPORTE,
   NOMBRE_NIVEL,
+  RADIO_POR_DEFECTO_KM,
   alternarFiltroDeporte,
   alternarFiltroNivel,
   filtrarEventosCatalogo,
+  textoBusquedaActiva,
+  textoDistancia,
+  textoSinResultadosUbicacion,
+  validarBusquedaUbicacion,
 } from "./formato";
 import { FormularioEvento } from "./FormularioEvento";
+import { inscripcionCerrada } from "./cancelacion";
 import { BotonCancelarInscripcion } from "./components/BotonCancelarInscripcion";
+import { BotonReserva, formatearTurnoListaEspera } from "./components/BotonReserva";
 import { FormularioEdicionEvento } from "./components/FormularioEdicionEvento";
 import { PanelAccionesEvento } from "./components/PanelAccionesEvento";
 import { PanelHistorico } from "./components/PanelHistorico";
@@ -60,9 +67,15 @@ function App() {
   // HU-18 / G3P-86: carga los avisos al entrar y los vuelve a pedir cada 60 s (limpieza al desmontar).
   const avisos = useNotificaciones(USUARIO_DEMO);
   const [reservandoId, setReservandoId] = useState("");
-  const [reservas, setReservas] = useState<Record<string, EstadoReserva>>({});
+  const [reservas, setReservas] = useState<Record<string, ReservaUsuario>>({});
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [scrollPrevio, setScrollPrevio] = useState(0);
+  const [ubicacionTexto, setUbicacionTexto] = useState("");
+  const [radioTexto, setRadioTexto] = useState(RADIO_POR_DEFECTO_KM);
+  const [buscando, setBuscando] = useState(false);
+  const [errorBusqueda, setErrorBusqueda] = useState("");
+  const [resultadosUbicacion, setResultadosUbicacion] = useState<EventoConDistancia[] | null>(null);
+  const [busquedaActiva, setBusquedaActiva] = useState<BusquedaUbicacion | null>(null);
 
   async function actualizarCatalogo() {
     setCargando(true);
@@ -76,6 +89,38 @@ function App() {
     } finally {
       setCargando(false);
     }
+  }
+
+  // HU-05: busca por municipio o código postal y radio en km. Los textos los valida la API.
+  async function buscarPorUbicacion(envio: FormEvent<HTMLFormElement>) {
+    envio.preventDefault();
+    if (buscando) return;
+    const problema = validarBusquedaUbicacion(ubicacionTexto, radioTexto);
+    if (problema) {
+      setErrorBusqueda(problema);
+      return;
+    }
+    setBuscando(true);
+    setErrorBusqueda("");
+    try {
+      const resultado = await buscarEventosPorUbicacion(ubicacionTexto, radioTexto);
+      setResultadosUbicacion(resultado.eventos);
+      setBusquedaActiva(resultado.busqueda);
+    } catch (error) {
+      setResultadosUbicacion(null);
+      setBusquedaActiva(null);
+      setErrorBusqueda(
+        error instanceof ApiError ? error.message : "No se pudo conectar con el servicio de actividades. Comprueba que la API esté iniciada.",
+      );
+    } finally {
+      setBuscando(false);
+    }
+  }
+
+  function quitarBusquedaUbicacion() {
+    setResultadosUbicacion(null);
+    setBusquedaActiva(null);
+    setErrorBusqueda("");
   }
 
   useEffect(() => {
@@ -92,12 +137,16 @@ function App() {
   }, [aviso]);
 
   async function gestionarReserva(evento: Evento) {
-    if (reservandoId || evento.plazasDisponibles <= 0 || reservas[evento.id]) return;
+    if (reservandoId || reservas[evento.id] || inscripcionCerrada(evento.fechaLimiteInscripcion)) return;
     setReservandoId(evento.id);
     setAviso(null);
 
     try {
       const resultado = await reservarPlaza(evento.id, USUARIO_DEMO);
+      const nuevaReserva: ReservaUsuario = {
+        estado: resultado.estado,
+        turno: resultado.turno ?? null,
+      };
       setEventos((actuales) =>
         actuales.map((actual) =>
           actual.id === evento.id ? { ...actual, plazasDisponibles: resultado.plazasDisponibles } : actual,
@@ -106,18 +155,26 @@ function App() {
       setEventoSeleccionado((actual) =>
         actual?.id === evento.id ? { ...actual, plazasDisponibles: resultado.plazasDisponibles } : actual,
       );
-      setReservas((actuales) => ({ ...actuales, [evento.id]: resultado.estado }));
+      setReservas((actuales) => ({ ...actuales, [evento.id]: nuevaReserva }));
+      const textoTurno = formatearTurnoListaEspera(nuevaReserva.turno);
       setAviso({
         tipo: "exito",
         texto:
           resultado.estado === "confirmada"
             ? `Plaza confirmada para «${evento.titulo}».`
-            : `Aforo completo: estás en la lista de espera de «${evento.titulo}».`,
+            : textoTurno
+              ? `Reserva registrada como «En Espera» en «${evento.titulo}» (${textoTurno}).`
+              : `Reserva registrada como «En Espera» en «${evento.titulo}».`,
       });
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
-        setAviso({ tipo: "error", texto: "El aforo ha cambiado. Hemos actualizado las plazas disponibles." });
+        setAviso({
+          tipo: "error",
+          texto: error.message || "El aforo ha cambiado. Hemos actualizado las plazas disponibles.",
+        });
         await actualizarCatalogo();
+        const mapa = await cargarInscripcionesUsuario(USUARIO_DEMO);
+        setReservas((prev) => ({ ...prev, ...mapa }));
       } else {
         setAviso({
           tipo: "error",
@@ -158,7 +215,15 @@ function App() {
     }
   }
 
-  const eventosFiltrados = filtrarEventosCatalogo(eventos, {
+  // Con una búsqueda por ubicación activa, la lista parte de sus resultados, pero con los datos
+  // más recientes del catálogo (plazas tras reservar o cancelar) y conservando la distancia.
+  const eventosBase: Array<Evento & { distanciaKm?: number }> = resultadosUbicacion
+    ? resultadosUbicacion.map((resultado) => ({
+        ...(eventos.find((actual) => actual.id === resultado.id) ?? resultado),
+        distanciaKm: resultado.distanciaKm,
+      }))
+    : eventos;
+  const eventosFiltrados = filtrarEventosCatalogo(eventosBase, {
     deporte: deporteActivo,
     nivel: nivelActivo,
     consulta,
@@ -268,6 +333,23 @@ function App() {
                 <span className="dato-evento__etiqueta">Material</span>
                 <strong>{eventoSeleccionado.material.length ? eventoSeleccionado.material.join(", ") : "No se requiere material"}</strong>
               </div>
+              {eventoSeleccionado.aforoMinimo != null && (
+                <div className="dato-evento">
+                  <span className="dato-evento__etiqueta">Aforo mínimo</span>
+                  <strong>
+                    {eventoSeleccionado.aforoMinimo}{" "}
+                    {eventoSeleccionado.aforoMinimo === 1 ? "participante" : "participantes"}
+                  </strong>
+                  <span>Cupo mínimo para garantizar la actividad</span>
+                </div>
+              )}
+              {eventoSeleccionado.fechaLimiteInscripcion && (
+                <div className="dato-evento">
+                  <span className="dato-evento__etiqueta">Límite de inscripción</span>
+                  <strong>{fechaCompleta(eventoSeleccionado.fechaLimiteInscripcion)}</strong>
+                  <span>Hasta las {hora(eventoSeleccionado.fechaLimiteInscripcion)}</span>
+                </div>
+              )}
             </section>
             <PanelAccionesEvento soloLectura={viendoHistorico}>
               <aside className="reserva-panel" aria-label="Reserva de plaza">
@@ -282,18 +364,27 @@ function App() {
                 <BotonReserva
                   evento={eventoSeleccionado}
                   reservando={reservandoId === eventoSeleccionado.id}
-                  estadoReserva={reservas[eventoSeleccionado.id]}
+                  reserva={reservas[eventoSeleccionado.id]}
                   onReservar={() => void gestionarReserva(eventoSeleccionado)}
                 />
                 {reservas[eventoSeleccionado.id] && (
                   <BotonCancelarInscripcion
                     eventoId={eventoSeleccionado.id}
                     inicioIso={eventoSeleccionado.inicio}
+                    fechaLimiteInscripcion={eventoSeleccionado.fechaLimiteInscripcion}
                     tituloEvento={eventoSeleccionado.titulo}
                     onConfirmarCancelacion={gestionarCancelacion}
                   />
                 )}
-                <p className="nota-reserva">La confirmación se realiza en el momento.</p>
+                <p className="nota-reserva">
+                  {inscripcionCerrada(eventoSeleccionado.fechaLimiteInscripcion)
+                    ? "Inscripción cerrada: se ha superado la hora límite y no se admiten altas ni cancelaciones directas."
+                    : reservas[eventoSeleccionado.id]?.estado === "en_espera"
+                      ? "Estás en lista de espera por orden de llegada. Si alguien cancela, se asignará según el turno."
+                      : eventoSeleccionado.plazasDisponibles <= 0
+                        ? "Sin plazas libres. Puedes apuntarte a la lista de espera por orden de llegada."
+                        : "La confirmación se realiza en el momento."}
+                </p>
               </aside>
             </PanelAccionesEvento>
 
@@ -339,6 +430,48 @@ function App() {
               <span className="sr-only">Buscar actividad, instalación o campus</span>
               <input value={consulta} onChange={(evento) => setConsulta(evento.target.value)} placeholder="Buscar actividad, instalación o campus" />
             </label>
+            <form className="busqueda-ubicacion" onSubmit={(envio) => void buscarPorUbicacion(envio)} noValidate aria-label="Buscar por ubicación">
+              <label className="campo">
+                <span className="campo__etiqueta">Municipio o código postal</span>
+                <input
+                  value={ubicacionTexto}
+                  onChange={(cambio) => setUbicacionTexto(cambio.target.value)}
+                  placeholder="Ej. Alcorcón o 28922"
+                  autoComplete="off"
+                  aria-invalid={errorBusqueda !== ""}
+                  aria-describedby={errorBusqueda ? "error-busqueda-ubicacion" : undefined}
+                />
+              </label>
+              <label className="campo">
+                <span className="campo__etiqueta">Radio (km)</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  value={radioTexto}
+                  onChange={(cambio) => setRadioTexto(cambio.target.value)}
+                  aria-invalid={errorBusqueda !== ""}
+                  aria-describedby={errorBusqueda ? "error-busqueda-ubicacion" : undefined}
+                />
+              </label>
+              <div className="busqueda-ubicacion__acciones">
+                <button className="boton boton--primario" type="submit" disabled={buscando || ubicacionTexto.trim() === ""}>
+                  {buscando ? "Buscando..." : "Buscar"}
+                </button>
+                {busquedaActiva && (
+                  <button className="boton boton--secundario" type="button" onClick={quitarBusquedaUbicacion}>
+                    Quitar búsqueda
+                  </button>
+                )}
+              </div>
+            </form>
+            {errorBusqueda && (
+              <p id="error-busqueda-ubicacion" className="busqueda-ubicacion__error" role="alert">{errorBusqueda}</p>
+            )}
+            {busquedaActiva && (
+              <p className="busqueda-ubicacion__activa" role="status">{textoBusquedaActiva(busquedaActiva)}</p>
+            )}
+
             <div className="filtros-seccion">
               <div className="filtros-grupo">
                 <span className="filtros-grupo__etiqueta">Modalidad deportiva:</span>
@@ -396,7 +529,7 @@ function App() {
                     key={evento.id}
                     evento={evento}
                     reservando={reservandoId === evento.id}
-                    estadoReserva={reservas[evento.id]}
+                    reserva={reservas[evento.id]}
                     onAbrir={() => { setScrollPrevio(window.scrollY); setEventoSeleccionado(evento); }}
                     onReservar={() => void gestionarReserva(evento)}
                     onConfirmarCancelacion={gestionarCancelacion}
@@ -406,12 +539,19 @@ function App() {
             ) : (
               <div className="estado-pagina" role="status">
                 <p>
-                  {nivelActivo !== "todos"
-                    ? MENSAJE_SIN_EVENTOS_NIVEL
-                    : MENSAJE_SIN_EVENTOS_CATEGORIA}
+                  {busquedaActiva && resultadosUbicacion?.length === 0
+                    ? textoSinResultadosUbicacion(busquedaActiva)
+                    : nivelActivo !== "todos"
+                      ? MENSAJE_SIN_EVENTOS_NIVEL
+                      : MENSAJE_SIN_EVENTOS_CATEGORIA}
                 </p>
-                {(deporteActivo !== "todos" || nivelActivo !== "todos" || consulta.trim() !== "") && (
+                {(deporteActivo !== "todos" || nivelActivo !== "todos" || consulta.trim() !== "" || busquedaActiva !== null) && (
                   <div className="acciones-estado-vacio">
+                    {busquedaActiva && (
+                      <button className="boton boton--secundario" type="button" onClick={quitarBusquedaUbicacion}>
+                        Quitar búsqueda
+                      </button>
+                    )}
                     {nivelActivo !== "todos" && (
                       <button
                         className="boton boton--secundario"
@@ -430,17 +570,19 @@ function App() {
                         Ver todos los deportes
                       </button>
                     )}
-                    <button
-                      className="boton boton--primario"
-                      type="button"
-                      onClick={() => {
-                        setDeporteActivo("todos");
-                        setNivelActivo("todos");
-                        setConsulta("");
-                      }}
-                    >
-                      Restablecer todos los filtros
-                    </button>
+                    {(deporteActivo !== "todos" || nivelActivo !== "todos" || consulta.trim() !== "") && (
+                      <button
+                        className="boton boton--primario"
+                        type="button"
+                        onClick={() => {
+                          setDeporteActivo("todos");
+                          setNivelActivo("todos");
+                          setConsulta("");
+                        }}
+                      >
+                        Restablecer todos los filtros
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -460,47 +602,17 @@ function App() {
   );
 }
 
-function BotonReserva({
-  evento,
-  reservando,
-  estadoReserva,
-  onReservar,
-}: {
-  evento: Evento;
-  reservando: boolean;
-  estadoReserva?: EstadoReserva;
-  onReservar: () => void;
-}) {
-  const sinPlazas = evento.plazasDisponibles <= 0;
-  const inscrito = Boolean(estadoReserva);
-  const texto = reservando
-    ? "Reservando..."
-    : estadoReserva === "confirmada"
-      ? "Plaza confirmada"
-      : estadoReserva === "en_espera"
-        ? "En lista de espera"
-        : sinPlazas
-          ? "Aforo completo"
-          : "Reservar plaza";
-
-  return (
-    <button className="boton boton--primario boton--reserva" type="button" onClick={onReservar} disabled={reservando || sinPlazas || inscrito}>
-      {texto}
-    </button>
-  );
-}
-
 function TarjetaEvento({
   evento,
   reservando,
-  estadoReserva,
+  reserva,
   onAbrir,
   onReservar,
   onConfirmarCancelacion,
 }: {
-  evento: Evento;
+  evento: Evento & { distanciaKm?: number };
   reservando: boolean;
-  estadoReserva?: EstadoReserva;
+  reserva?: ReservaUsuario;
   onAbrir: () => void;
   onReservar: () => void;
   onConfirmarCancelacion?: (eventoId: string) => void;
@@ -520,6 +632,7 @@ function TarjetaEvento({
         <div className="detalle-breve">
           <span>{fechaCompleta(evento.inicio)} · {hora(evento.inicio)}</span>
           <span>{evento.lugar.nombre}</span>
+          {evento.distanciaKm !== undefined && <span className="distancia">{textoDistancia(evento.distanciaKm)}</span>}
         </div>
         <div className="ocupacion">
           <div className="ocupacion__texto"><span>Plazas disponibles</span><strong>{evento.plazasDisponibles} de {evento.aforoMaximo}</strong></div>
@@ -528,17 +641,23 @@ function TarjetaEvento({
           </div>
         </div>
       </div>
+      {reserva && (
+        <div className="tarjeta-evento__estado-reserva">
+          <BotonReserva evento={evento} reservando={reservando} reserva={reserva} onReservar={onReservar} />
+        </div>
+      )}
       <div className="tarjeta-evento__acciones">
         <button className="boton boton--secundario" type="button" onClick={onAbrir}>Ver ficha</button>
-        {estadoReserva ? (
+        {reserva ? (
           <BotonCancelarInscripcion
             eventoId={evento.id}
             inicioIso={evento.inicio}
+            fechaLimiteInscripcion={evento.fechaLimiteInscripcion}
             tituloEvento={evento.titulo}
             onConfirmarCancelacion={onConfirmarCancelacion}
           />
         ) : (
-          <BotonReserva evento={evento} reservando={reservando} estadoReserva={estadoReserva} onReservar={onReservar} />
+          <BotonReserva evento={evento} reservando={reservando} onReservar={onReservar} />
         )}
       </div>
     </article>

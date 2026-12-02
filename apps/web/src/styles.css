@@ -72,6 +72,12 @@ h1, h2, h3, p { margin-top: 0; }
 .controles { display: grid; gap: 18px; padding: 22px 0 26px; border-bottom: 1px solid var(--border); }
 .busqueda input { width: 100%; height: 44px; padding: 0 14px; background: var(--urjc-white); border: 1px solid var(--border); border-radius: 4px; color: var(--urjc-black); }
 .busqueda input::placeholder { color: #777; }
+.busqueda-ubicacion { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; gap: 12px; }
+.busqueda-ubicacion .campo__etiqueta { color: var(--urjc-red); font-size: 11px; letter-spacing: 0.05em; }
+.busqueda-ubicacion__acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.busqueda-ubicacion__error { margin: 0; padding: 10px 12px; border-left: 4px solid var(--urjc-red); background: var(--urjc-white); color: var(--urjc-black); font-size: 14px; }
+.busqueda-ubicacion__activa { margin: 0; color: var(--muted); font-size: 13px; }
+.distancia { color: var(--urjc-red); font-weight: 700; }
 .filtros-seccion { display: flex; flex-direction: column; gap: 14px; }
 .filtros-grupo { display: flex; flex-direction: column; gap: 6px; }
 .filtros-grupo__etiqueta { font-size: 11px; font-weight: 700; color: var(--urjc-red); text-transform: uppercase; letter-spacing: 0.05em; }
@@ -105,7 +111,8 @@ h1, h2, h3, p { margin-top: 0; }
 .ocupacion__texto span { color: var(--muted); }
 .barra-aforo { height: 6px; overflow: hidden; background: #e8e8e8; }
 .barra-aforo span { display: block; height: 100%; background: var(--urjc-red); transition: width 250ms ease; }
-.tarjeta-evento__acciones { display: grid; grid-template-columns: 0.9fr 1.2fr; gap: 8px; padding: 0 16px 16px; }
+.tarjeta-evento__acciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 8px; padding: 0 16px 16px; }
+.tarjeta-evento__acciones .boton { width: 100%; height: 44px; margin-top: 0; padding: 6px 10px; line-height: 1.15; text-align: center; }
 .boton { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; padding: 8px 12px; border: 1px solid transparent; border-radius: 4px; font-size: 14px; font-weight: 700; transition: background 150ms ease, border-color 150ms ease; }
 .boton--primario { background: var(--urjc-red); color: var(--urjc-white); }
 .boton--primario:hover:not(:disabled) { background: #bd0018; }
@@ -137,7 +144,12 @@ h1, h2, h3, p { margin-top: 0; }
 .contador-grande { display: flex; align-items: baseline; gap: 8px; margin-bottom: 13px; }
 .contador-grande strong { font-size: 42px; line-height: 1; }
 .contador-grande span { color: var(--muted); font-size: 14px; }
-.boton--reserva { width: 100%; margin-top: 18px; }
+.boton--reserva { width: 100%; }
+.reserva-control { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.reserva-panel .reserva-control { margin-top: 18px; }
+.reserva-panel .cancelar-contenedor { margin-top: 10px; }
+.tarjeta-evento__estado-reserva { padding: 0 16px 10px; }
+.tarjeta__acciones-inscrito { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .nota-reserva { margin: 11px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
 .aviso { position: fixed; right: 24px; bottom: 24px; z-index: 5; width: min(440px, calc(100vw - 32px)); display: flex; align-items: start; justify-content: space-between; gap: 16px; padding: 15px 16px; border-left: 4px solid var(--success); background: var(--urjc-white); box-shadow: 0 5px 22px #0002; animation: aparecer 180ms ease both; }
 .aviso--error { border-left-color: var(--urjc-red); }
@@ -207,7 +219,8 @@ h1, h2, h3, p { margin-top: 0; }
 .cupo__relleno--ultimas { background: var(--aviso); }
 .cupo__relleno--completa { background: #94a3b8; }
 
-.tarjeta__acciones { display: flex; gap: 0.625rem; padding: 0 1.25rem 1.25rem; }
+.tarjeta__acciones { display: flex; align-items: flex-start; gap: 0.625rem; padding: 0 1.25rem 1.25rem; }
+.tarjeta__acciones > .boton { flex: 1; height: 44px; }
 .boton--auto { flex: none; padding: 0.625rem 1.25rem; }
 
 .mensaje { margin: 0; padding: 2rem 1.25rem; max-width: 36rem; background: var(--superficie); border: 1px solid var(--borde); border-radius: 1rem; color: var(--texto); }
@@ -221,6 +234,7 @@ h1, h2, h3, p { margin-top: 0; }
   .ficha-cuerpo { grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; }
 }
 @media (max-width: 650px) {
+  .busqueda-ubicacion { grid-template-columns: 1fr; }
   .barra-superior { min-height: 60px; gap: 12px; padding: 0 16px; }
   .navegacion { height: 55px; gap: 12px; font-size: 12px; }
   .navegacion span { display: none; }
@@ -423,6 +437,57 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   background: var(--urjc-white);
   color: var(--urjc-black);
   font-size: 14px;
+}
+
+/* HU-14 / G3P-101: botón de lista de espera e indicador de turno (Identidad URJC) */
+.boton--lista-espera {
+  background: var(--urjc-black);
+  border-color: var(--urjc-black);
+  color: var(--urjc-white);
+}
+.boton--lista-espera:hover:not(:disabled) {
+  background: var(--urjc-red);
+  border-color: var(--urjc-red);
+  color: var(--urjc-white);
+}
+
+.indicador-espera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--urjc-red);
+  border-radius: 4px;
+  background: var(--urjc-white);
+  color: var(--urjc-black);
+}
+
+.indicador-espera--compacto {
+  padding: 8px 10px;
+}
+
+.indicador-espera__estado {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: var(--urjc-black);
+  color: var(--urjc-white);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.indicador-espera__turno {
+  color: var(--urjc-red);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 /* HU-18 (G3P-86): botón «Avisos» y panel de recordatorios. Solo tokens --urjc-* y el gris de bordes/texto secundario. */
