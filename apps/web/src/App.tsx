@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, actualizarEvento, buscarEventosPorUbicacion, cancelarInscripcion, cargarEventos, cargarInscripcionesUsuario, reservarPlaza } from "./api";
-import type { BusquedaUbicacion, Deporte, EstadoReserva, Evento, EventoConDistancia, Nivel } from "./tipos";
+import type { BusquedaUbicacion, Deporte, Evento, EventoConDistancia, Nivel, ReservaUsuario } from "./tipos";
 import {
   DEPORTES_FILTRO,
   MENSAJE_SIN_EVENTOS_CATEGORIA,
@@ -18,7 +18,9 @@ import {
   validarBusquedaUbicacion,
 } from "./formato";
 import { FormularioEvento } from "./FormularioEvento";
+import { inscripcionCerrada } from "./cancelacion";
 import { BotonCancelarInscripcion } from "./components/BotonCancelarInscripcion";
+import { BotonReserva, formatearTurnoListaEspera } from "./components/BotonReserva";
 import { FormularioEdicionEvento } from "./components/FormularioEdicionEvento";
 import { PanelAccionesEvento } from "./components/PanelAccionesEvento";
 import { PanelHistorico } from "./components/PanelHistorico";
@@ -60,7 +62,7 @@ function App() {
   const [viendoMisActividades, setViendoMisActividades] = useState(false);
   const [viendoHistorico, setViendoHistorico] = useState(false);
   const [reservandoId, setReservandoId] = useState("");
-  const [reservas, setReservas] = useState<Record<string, EstadoReserva>>({});
+  const [reservas, setReservas] = useState<Record<string, ReservaUsuario>>({});
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [scrollPrevio, setScrollPrevio] = useState(0);
   const [ubicacionTexto, setUbicacionTexto] = useState("");
@@ -130,12 +132,16 @@ function App() {
   }, [aviso]);
 
   async function gestionarReserva(evento: Evento) {
-    if (reservandoId || evento.plazasDisponibles <= 0 || reservas[evento.id]) return;
+    if (reservandoId || reservas[evento.id] || inscripcionCerrada(evento.fechaLimiteInscripcion)) return;
     setReservandoId(evento.id);
     setAviso(null);
 
     try {
       const resultado = await reservarPlaza(evento.id, USUARIO_DEMO);
+      const nuevaReserva: ReservaUsuario = {
+        estado: resultado.estado,
+        turno: resultado.turno ?? null,
+      };
       setEventos((actuales) =>
         actuales.map((actual) =>
           actual.id === evento.id ? { ...actual, plazasDisponibles: resultado.plazasDisponibles } : actual,
@@ -144,18 +150,26 @@ function App() {
       setEventoSeleccionado((actual) =>
         actual?.id === evento.id ? { ...actual, plazasDisponibles: resultado.plazasDisponibles } : actual,
       );
-      setReservas((actuales) => ({ ...actuales, [evento.id]: resultado.estado }));
+      setReservas((actuales) => ({ ...actuales, [evento.id]: nuevaReserva }));
+      const textoTurno = formatearTurnoListaEspera(nuevaReserva.turno);
       setAviso({
         tipo: "exito",
         texto:
           resultado.estado === "confirmada"
             ? `Plaza confirmada para «${evento.titulo}».`
-            : `Aforo completo: estás en la lista de espera de «${evento.titulo}».`,
+            : textoTurno
+              ? `Reserva registrada como «En Espera» en «${evento.titulo}» (${textoTurno}).`
+              : `Reserva registrada como «En Espera» en «${evento.titulo}».`,
       });
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
-        setAviso({ tipo: "error", texto: "El aforo ha cambiado. Hemos actualizado las plazas disponibles." });
+        setAviso({
+          tipo: "error",
+          texto: error.message || "El aforo ha cambiado. Hemos actualizado las plazas disponibles.",
+        });
         await actualizarCatalogo();
+        const mapa = await cargarInscripcionesUsuario(USUARIO_DEMO);
+        setReservas((prev) => ({ ...prev, ...mapa }));
       } else {
         setAviso({
           tipo: "error",
@@ -308,6 +322,23 @@ function App() {
                 <span className="dato-evento__etiqueta">Material</span>
                 <strong>{eventoSeleccionado.material.length ? eventoSeleccionado.material.join(", ") : "No se requiere material"}</strong>
               </div>
+              {eventoSeleccionado.aforoMinimo != null && (
+                <div className="dato-evento">
+                  <span className="dato-evento__etiqueta">Aforo mínimo</span>
+                  <strong>
+                    {eventoSeleccionado.aforoMinimo}{" "}
+                    {eventoSeleccionado.aforoMinimo === 1 ? "participante" : "participantes"}
+                  </strong>
+                  <span>Cupo mínimo para garantizar la actividad</span>
+                </div>
+              )}
+              {eventoSeleccionado.fechaLimiteInscripcion && (
+                <div className="dato-evento">
+                  <span className="dato-evento__etiqueta">Límite de inscripción</span>
+                  <strong>{fechaCompleta(eventoSeleccionado.fechaLimiteInscripcion)}</strong>
+                  <span>Hasta las {hora(eventoSeleccionado.fechaLimiteInscripcion)}</span>
+                </div>
+              )}
             </section>
             <PanelAccionesEvento soloLectura={viendoHistorico}>
               <aside className="reserva-panel" aria-label="Reserva de plaza">
@@ -322,18 +353,27 @@ function App() {
                 <BotonReserva
                   evento={eventoSeleccionado}
                   reservando={reservandoId === eventoSeleccionado.id}
-                  estadoReserva={reservas[eventoSeleccionado.id]}
+                  reserva={reservas[eventoSeleccionado.id]}
                   onReservar={() => void gestionarReserva(eventoSeleccionado)}
                 />
                 {reservas[eventoSeleccionado.id] && (
                   <BotonCancelarInscripcion
                     eventoId={eventoSeleccionado.id}
                     inicioIso={eventoSeleccionado.inicio}
+                    fechaLimiteInscripcion={eventoSeleccionado.fechaLimiteInscripcion}
                     tituloEvento={eventoSeleccionado.titulo}
                     onConfirmarCancelacion={gestionarCancelacion}
                   />
                 )}
-                <p className="nota-reserva">La confirmación se realiza en el momento.</p>
+                <p className="nota-reserva">
+                  {inscripcionCerrada(eventoSeleccionado.fechaLimiteInscripcion)
+                    ? "Inscripción cerrada: se ha superado la hora límite y no se admiten altas ni cancelaciones directas."
+                    : reservas[eventoSeleccionado.id]?.estado === "en_espera"
+                      ? "Estás en lista de espera por orden de llegada. Si alguien cancela, se asignará según el turno."
+                      : eventoSeleccionado.plazasDisponibles <= 0
+                        ? "Sin plazas libres. Puedes apuntarte a la lista de espera por orden de llegada."
+                        : "La confirmación se realiza en el momento."}
+                </p>
               </aside>
             </PanelAccionesEvento>
 
@@ -469,7 +509,7 @@ function App() {
                     key={evento.id}
                     evento={evento}
                     reservando={reservandoId === evento.id}
-                    estadoReserva={reservas[evento.id]}
+                    reserva={reservas[evento.id]}
                     onAbrir={() => { setScrollPrevio(window.scrollY); setEventoSeleccionado(evento); }}
                     onReservar={() => void gestionarReserva(evento)}
                     onConfirmarCancelacion={gestionarCancelacion}
@@ -542,47 +582,17 @@ function App() {
   );
 }
 
-function BotonReserva({
-  evento,
-  reservando,
-  estadoReserva,
-  onReservar,
-}: {
-  evento: Evento;
-  reservando: boolean;
-  estadoReserva?: EstadoReserva;
-  onReservar: () => void;
-}) {
-  const sinPlazas = evento.plazasDisponibles <= 0;
-  const inscrito = Boolean(estadoReserva);
-  const texto = reservando
-    ? "Reservando..."
-    : estadoReserva === "confirmada"
-      ? "Plaza confirmada"
-      : estadoReserva === "en_espera"
-        ? "En lista de espera"
-        : sinPlazas
-          ? "Aforo completo"
-          : "Reservar plaza";
-
-  return (
-    <button className="boton boton--primario boton--reserva" type="button" onClick={onReservar} disabled={reservando || sinPlazas || inscrito}>
-      {texto}
-    </button>
-  );
-}
-
 function TarjetaEvento({
   evento,
   reservando,
-  estadoReserva,
+  reserva,
   onAbrir,
   onReservar,
   onConfirmarCancelacion,
 }: {
   evento: Evento & { distanciaKm?: number };
   reservando: boolean;
-  estadoReserva?: EstadoReserva;
+  reserva?: ReservaUsuario;
   onAbrir: () => void;
   onReservar: () => void;
   onConfirmarCancelacion?: (eventoId: string) => void;
@@ -611,17 +621,23 @@ function TarjetaEvento({
           </div>
         </div>
       </div>
+      {reserva && (
+        <div className="tarjeta-evento__estado-reserva">
+          <BotonReserva evento={evento} reservando={reservando} reserva={reserva} onReservar={onReservar} />
+        </div>
+      )}
       <div className="tarjeta-evento__acciones">
         <button className="boton boton--secundario" type="button" onClick={onAbrir}>Ver ficha</button>
-        {estadoReserva ? (
+        {reserva ? (
           <BotonCancelarInscripcion
             eventoId={evento.id}
             inicioIso={evento.inicio}
+            fechaLimiteInscripcion={evento.fechaLimiteInscripcion}
             tituloEvento={evento.titulo}
             onConfirmarCancelacion={onConfirmarCancelacion}
           />
         ) : (
-          <BotonReserva evento={evento} reservando={reservando} estadoReserva={estadoReserva} onReservar={onReservar} />
+          <BotonReserva evento={evento} reservando={reservando} onReservar={onReservar} />
         )}
       </div>
     </article>

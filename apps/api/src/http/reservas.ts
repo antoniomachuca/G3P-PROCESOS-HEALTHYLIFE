@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { EventStore } from "../domain/event-store.ts";
+import { ISO_CON_OFFSET } from "../domain/modelo.ts";
 import { ErrorDeReserva } from "../domain/errores-reserva.ts";
 import { ErrorDeEdicion } from "../domain/edicion-evento.ts";
 import {
@@ -16,7 +17,13 @@ import { manejarEventosUsuario } from "./eventos-usuario.ts";
 
 const ORIGEN_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/;
 
-export function manejarReservas(store: EventStore, req: IncomingMessage, res: ServerResponse): void {
+export function manejarReservas(
+  store: EventStore,
+  req: IncomingMessage,
+  res: ServerResponse,
+  relojFijo?: Date,
+): void {
+  const ahora = relojFijo ?? new Date();
   aplicarCors(req, res);
   if (req.method === "OPTIONS") {
     res.writeHead(204);
@@ -49,7 +56,7 @@ export function manejarReservas(store: EventStore, req: IncomingMessage, res: Se
       responder(res, 400, busqueda.cuerpo);
       return;
     }
-    const activos = eventosActivos(store.listarEventos());
+    const activos = eventosActivos(store.listarEventos(), ahora);
     const filtrados = filtrarCatalogo(activos, { deporte, nivel, campus });
     if (busqueda.tipo === "ok") {
       const eventos = eventosEnRadio(filtrados, busqueda.ubicacion, busqueda.radioKm);
@@ -74,7 +81,10 @@ export function manejarReservas(store: EventStore, req: IncomingMessage, res: Se
         .filter((reserva) => reserva.estado === "confirmada" || reserva.estado === "asistida")
         .map((reserva) => reserva.eventoId),
     );
-    const eventos = actividadesHistoricas(store.listarEventos().filter((evento) => eventosParticipados.has(evento.id)));
+    const eventos = actividadesHistoricas(
+      store.listarEventos().filter((evento) => eventosParticipados.has(evento.id)),
+      ahora,
+    );
     responder(res, 200, { eventos });
     return;
   }
@@ -86,7 +96,24 @@ export function manejarReservas(store: EventStore, req: IncomingMessage, res: Se
       responder(res, 400, { mensaje: "Falta la cabecera X-User-Id" });
       return;
     }
-    responder(res, 200, { eventos: actividadesProximas(store.listarEventosPorUsuario(usuarioId)) });
+    responder(res, 200, { eventos: actividadesProximas(store.listarEventosPorUsuario(usuarioId), ahora) });
+    return;
+  }
+
+  // HU-14 / G3P-102: reservas activas del usuario (confirmadas y en lista de espera con su número de turno).
+  if (req.method === "GET" && (ruta === "/api/v1/me/reservations" || ruta === "/me/reservations")) {
+    const usuarioId = cabecera(req, "x-user-id");
+    if (!usuarioId) {
+      responder(res, 400, { mensaje: "Falta la cabecera X-User-Id" });
+      return;
+    }
+    const reservas = store.listarReservasActivasPorUsuario
+      ? store.listarReservasActivasPorUsuario(usuarioId)
+      : store
+          .listarReservasPorUsuario(usuarioId)
+          .filter((reserva) => reserva.estado === "confirmada" || reserva.estado === "en_espera")
+          .map((reserva) => ({ ...reserva, turno: null }));
+    responder(res, 200, { reservas });
     return;
   }
 
@@ -111,8 +138,29 @@ export function manejarReservas(store: EventStore, req: IncomingMessage, res: Se
         const payload = JSON.parse(body);
         
         // Validación de fecha futura requerida por HU-07
-        if (Date.parse(payload.inicio) < Date.now()) {
+        if (Date.parse(payload.inicio) < ahora.getTime()) {
           responder(res, 400, { mensaje: "La fecha del evento debe ser futura" });
+          return;
+        }
+
+        const aforoMinimo =
+          payload.aforoMinimo === undefined || payload.aforoMinimo === null || payload.aforoMinimo === ""
+            ? null
+            : payload.aforoMinimo;
+        const fechaLimiteInscripcion =
+          payload.fechaLimiteInscripcion === undefined ||
+          payload.fechaLimiteInscripcion === null ||
+          payload.fechaLimiteInscripcion === ""
+            ? null
+            : payload.fechaLimiteInscripcion;
+
+        if (
+          typeof fechaLimiteInscripcion === "string" &&
+          ISO_CON_OFFSET.test(fechaLimiteInscripcion) &&
+          !Number.isNaN(Date.parse(fechaLimiteInscripcion)) &&
+          Date.parse(fechaLimiteInscripcion) <= ahora.getTime()
+        ) {
+          responder(res, 400, { mensaje: "La fecha límite de inscripción debe ser futura" });
           return;
         }
 
@@ -120,7 +168,9 @@ export function manejarReservas(store: EventStore, req: IncomingMessage, res: Se
           ...payload,
           id: `evt_${Date.now()}`,
           estado: "abierta",
-          plazasDisponibles: payload.aforoMaximo
+          plazasDisponibles: payload.aforoMaximo,
+          aforoMinimo,
+          fechaLimiteInscripcion,
         };
 
         store.guardarEvento(nuevoEvento);
@@ -153,7 +203,7 @@ export function manejarReservas(store: EventStore, req: IncomingMessage, res: Se
         return;
       }
       try {
-        responder(res, 200, store.actualizarEvento(eventoId, cuerpo, usuarioId));
+        responder(res, 200, store.actualizarEvento(eventoId, cuerpo, usuarioId, ahora));
       } catch (error) {
         manejarErrorEdicion(res, error);
       }
@@ -180,7 +230,7 @@ export function manejarReservas(store: EventStore, req: IncomingMessage, res: Se
     }
 
     try {
-      const resultado = store.reservar(rutaReserva.eventoId, usuarioId);
+      const resultado = store.reservar(rutaReserva.eventoId, usuarioId, relojFijo);
       responder(res, 201, {
         id: resultado.reserva.id,
         eventoId: resultado.reserva.eventoId,
@@ -188,6 +238,7 @@ export function manejarReservas(store: EventStore, req: IncomingMessage, res: Se
         estado: resultado.reserva.estado,
         creadaEn: resultado.reserva.creadaEn,
         plazasDisponibles: resultado.plazasDisponibles,
+        turno: resultado.turno,
       });
     } catch (error) {
       manejarErrorReserva(res, error, "No se ha podido completar la reserva");
@@ -203,9 +254,9 @@ export function manejarReservas(store: EventStore, req: IncomingMessage, res: Se
       if (rutaReserva.tipo === "reserva_directa" || (rutaReserva.tipo === "evento_reservas" && rutaReserva.reservaId)) {
         const idAUsar = rutaReserva.reservaId!;
         if (store.cancelarReservaPorId) {
-          resultado = store.cancelarReservaPorId(idAUsar, usuarioId || undefined);
+          resultado = store.cancelarReservaPorId(idAUsar, usuarioId || undefined, ahora);
         } else if (rutaReserva.tipo === "evento_reservas") {
-          resultado = store.cancelarReserva(rutaReserva.eventoId, usuarioId);
+          resultado = store.cancelarReserva(rutaReserva.eventoId, usuarioId, ahora);
         } else {
           responder(res, 501, { mensaje: "Operación no soportada por el almacén" });
           return;
@@ -215,7 +266,7 @@ export function manejarReservas(store: EventStore, req: IncomingMessage, res: Se
           responder(res, 400, { mensaje: "Falta la cabecera X-User-Id" });
           return;
         }
-        resultado = store.cancelarReserva(rutaReserva.eventoId, usuarioId);
+        resultado = store.cancelarReserva(rutaReserva.eventoId, usuarioId, ahora);
       }
 
       responder(res, 200, {
@@ -263,7 +314,7 @@ function manejarErrorReserva(res: ServerResponse, error: unknown, fallbackMensaj
     let status = 400;
     if (error.codigo === "no_encontrado") status = 404;
     else if (error.codigo === "duplicada" || error.codigo === "ya_cancelada") status = 409;
-    else if (error.codigo === "evento_iniciado") status = 400;
+    else if (error.codigo === "evento_iniciado" || error.codigo === "inscripcion_cerrada") status = 400;
     else if (error.codigo === "usuario_invalido") status = 400;
     responder(res, status, { mensaje: error.message });
     return;

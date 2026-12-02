@@ -22,6 +22,8 @@ export type Evento = {
   lugar: Lugar;
   aforoMaximo: number;
   plazasDisponibles: number;
+  aforoMinimo?: number | null;
+  fechaLimiteInscripcion?: string | null;
   material: string[];
   estado: "abierta" | "cancelada" | "finalizada";
   organizadorId: string;
@@ -38,6 +40,12 @@ export type ResultadoReserva = {
   estado: EstadoReserva;
   creadaEn: string;
   plazasDisponibles: number;
+  turno?: number | null;
+};
+
+export type ReservaUsuario = {
+  estado: EstadoReserva;
+  turno?: number | null;
 };
 
 
