@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import type { Evento } from "../domain/modelo.ts";
+import { ErrorDeCancelacion } from "../domain/cancelacion-evento.ts";
 import { migrate, openDatabase } from "../db/migrate.ts";
 import { SqliteEventStore } from "../db/sqlite-event-store.ts";
 import { manejarReservas } from "./reservas.ts";
@@ -138,6 +139,46 @@ test("rechaza cancelar un evento finalizado y lo deja como estaba", async () => 
     }
     assert.equal(store.obtenerEvento("evt_pasado")!.estado, "abierta");
   });
+});
+
+test("G3P-82: si el evento termina antes de confirmar, se rechaza sin tocar inscripciones ni plazas", () => {
+  const store = almacenConInscritos();
+  const trasElFin = new Date("2030-11-20T19:30:00+01:00");
+  assert.throws(
+    () => store.cancelarEvento("evt_cancelable", "Lluvia", ORGANIZADOR, trasElFin),
+    (error: unknown) => error instanceof ErrorDeCancelacion && error.codigo === "finalizada",
+  );
+  const evento = store.obtenerEvento("evt_cancelable")!;
+  assert.equal(evento.estado, "abierta");
+  assert.equal(evento.plazasDisponibles, 0);
+  assert.equal(evento.motivoCancelacion, undefined);
+  assert.deepEqual(
+    store.listarReservas("evt_cancelable").map((r) => r.estado),
+    ["confirmada", "confirmada", "en_espera"],
+  );
+
+  // El rechazo cierra su transacción: el almacén sigue aceptando escrituras.
+  const antesDelFin = new Date("2030-11-20T19:29:59+01:00");
+  assert.equal(store.cancelarEvento("evt_cancelable", "Lluvia", ORGANIZADOR, antesDelFin).estado, "cancelada");
+});
+
+test("G3P-82: un evento finalizado con inscritos responde 409 y conserva sus inscripciones", async () => {
+  const db = openDatabase(":memory:");
+  migrate(db);
+  const store = new SqliteEventStore(db);
+  store.guardarEvento(eventoDePrueba({ id: "evt_finalizado", aforoMaximo: 3, plazasDisponibles: 3 }));
+  store.reservar("evt_finalizado", "usr_mock_101");
+  store.reservar("evt_finalizado", "usr_mock_102");
+  db.prepare("UPDATE eventos SET estado = 'finalizada' WHERE id = ?").run("evt_finalizado");
+  await conServidor(store, async (base) => {
+    const respuesta = await cancelar(base, undefined, "evt_finalizado");
+    assert.equal(respuesta.status, 409);
+    assert.deepEqual(await respuesta.json(), { mensaje: "La actividad ya ha finalizado y no se puede cancelar" });
+  });
+  const evento = store.obtenerEvento("evt_finalizado")!;
+  assert.equal(evento.estado, "finalizada");
+  assert.equal(evento.plazasDisponibles, 1);
+  assert.deepEqual(store.listarReservas("evt_finalizado").map((r) => r.estado), ["confirmada", "confirmada"]);
 });
 
 test("solo el organizador puede cancelar y sin cambios en el evento", async () => {

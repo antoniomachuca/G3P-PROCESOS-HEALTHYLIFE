@@ -48,6 +48,19 @@ export function eventoFinalizado(evento: Pick<Evento, "estado" | "fin">, ahora: 
   return ahoraMs >= finMs;
 }
 
+/** Máximo que admite setTimeout; más allá el navegador dispara el temporizador al instante. */
+export const ESPERA_MAXIMA_TEMPORIZADOR = 2_147_483_647;
+
+/**
+ * G3P-82: milisegundos que faltan hasta que la actividad cuente como finalizada, acotados a lo que admite setTimeout.
+ * Devuelve null si ya lo está. Si el fin queda más lejos que el tope, el temporizador vuelve a programarse al vencer.
+ */
+export function msHastaFinalizar(evento: Pick<Evento, "estado" | "fin">, ahora: Date | number = Date.now()): number | null {
+  if (eventoFinalizado(evento, ahora)) return null;
+  const ahoraMs = ahora instanceof Date ? ahora.getTime() : ahora;
+  return Math.min(Date.parse(evento.fin) - ahoraMs, ESPERA_MAXIMA_TEMPORIZADOR);
+}
+
 export type EstadoOpcionCancelacion = { habilitada: true } | { habilitada: false; razon: string };
 
 /** Decide si el organizador puede pulsar «Cancelar actividad» y, si no, por qué. */

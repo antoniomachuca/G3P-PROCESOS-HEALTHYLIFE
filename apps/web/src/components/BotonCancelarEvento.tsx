@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Evento } from "../tipos";
-import { estadoOpcionCancelacion, inscritosDelEvento } from "../cancelacion-evento";
+import { estadoOpcionCancelacion, inscritosDelEvento, msHastaFinalizar } from "../cancelacion-evento";
 import { ModalCancelacionEvento } from "./ModalCancelacionEvento";
 
 export type BotonCancelarEventoProps = {
@@ -15,7 +15,18 @@ export type BotonCancelarEventoProps = {
  */
 export function BotonCancelarEvento({ evento, onCancelar, fechaReferencia }: BotonCancelarEventoProps) {
   const [modalAbierto, setModalAbierto] = useState(false);
+  const [revision, setRevision] = useState(0);
   const opcion = estadoOpcionCancelacion(evento, fechaReferencia);
+
+  // G3P-82: si la ficha sigue abierta cuando la actividad termina, se vuelve a pintar en ese momento
+  // para desactivar el botón y cerrar el modal. Con fechaReferencia fija (pruebas) no hace falta.
+  useEffect(() => {
+    if (fechaReferencia !== undefined || !opcion.habilitada) return;
+    const espera = msHastaFinalizar(evento);
+    if (espera === null) return;
+    const temporizador = setTimeout(() => setRevision((r) => r + 1), espera);
+    return () => clearTimeout(temporizador);
+  }, [evento.fin, evento.estado, fechaReferencia, opcion.habilitada, revision]);
 
   return (
     <div className="cancelar-contenedor cancelar-contenedor--evento">
@@ -44,7 +55,7 @@ export function BotonCancelarEvento({ evento, onCancelar, fechaReferencia }: Bot
       )}
 
       <ModalCancelacionEvento
-        abierto={modalAbierto}
+        abierto={modalAbierto && opcion.habilitada}
         tituloEvento={evento.titulo}
         inscritos={inscritosDelEvento(evento)}
         onDescartar={() => setModalAbierto(false)}
