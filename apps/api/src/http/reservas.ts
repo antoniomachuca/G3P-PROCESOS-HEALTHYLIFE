@@ -15,6 +15,8 @@ import {
 } from "../domain/catalogo.ts";
 import { leerBusquedaUbicacion } from "./busqueda-ubicacion.ts";
 import { manejarEventosUsuario } from "./eventos-usuario.ts";
+import { esRutaNotificacionesUsuario, manejarNotificacionesUsuario } from "./notificaciones.ts";
+import type { SqliteNotificacionStore } from "../db/sqlite-notificacion-store.ts";
 
 const ORIGEN_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/;
 
@@ -23,8 +25,21 @@ export function manejarReservas(
   req: IncomingMessage,
   res: ServerResponse,
   relojFijo?: Date,
+  notificaciones?: SqliteNotificacionStore,
 ): void {
   const ahora = relojFijo ?? new Date();
+  // HU-18 / G3P-85: los avisos viven en su propio almacén; se delegan antes del CORS general.
+  const rutaPedida = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
+  if (esRutaNotificacionesUsuario(rutaPedida)) {
+    if (!notificaciones) {
+      aplicarCors(req, res);
+      responder(res, 501, { mensaje: "Operación no soportada por el almacén" });
+      return;
+    }
+    manejarNotificacionesUsuario(notificaciones, req, res);
+    return;
+  }
+
   aplicarCors(req, res);
   if (req.method === "OPTIONS") {
     res.writeHead(204);

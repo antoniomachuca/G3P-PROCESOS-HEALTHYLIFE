@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, actualizarEvento, buscarEventosPorUbicacion, cancelarEvento, cancelarInscripcion, cargarEventos, cargarInscripcionesUsuario, reservarPlaza } from "./api";
 import type { BusquedaUbicacion, Deporte, Evento, EventoConDistancia, Nivel, ReservaUsuario } from "./tipos";
 import {
@@ -26,6 +26,7 @@ import { FormularioEdicionEvento } from "./components/FormularioEdicionEvento";
 import { PanelAccionesEvento } from "./components/PanelAccionesEvento";
 import { PanelHistorico } from "./components/PanelHistorico";
 import { PanelMisActividades } from "./components/PanelMisActividades";
+import { BotonAvisos, PanelNotificaciones, useNotificaciones } from "./components/PanelNotificaciones";
 
 
 
@@ -62,6 +63,10 @@ function App() {
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [viendoMisActividades, setViendoMisActividades] = useState(false);
   const [viendoHistorico, setViendoHistorico] = useState(false);
+  const [viendoAvisos, setViendoAvisos] = useState(false);
+  const botonAvisosRef = useRef<HTMLButtonElement>(null);
+  // HU-18 / G3P-86: carga los avisos al entrar y los vuelve a pedir cada 60 s (limpieza al desmontar).
+  const avisos = useNotificaciones(USUARIO_DEMO);
   const [reservandoId, setReservandoId] = useState("");
   const [reservas, setReservas] = useState<Record<string, ReservaUsuario>>({});
   const [aviso, setAviso] = useState<Aviso | null>(null);
@@ -245,22 +250,28 @@ function App() {
   return (
     <div className="app-shell">
       <header className="barra-superior">
-        <a className="marca" href="#catalogo" onClick={() => { setEventoSeleccionado(null); setViendoMisActividades(false); setViendoHistorico(false); }} aria-label="URJC Healthy Life, catálogo">
+        <a className="marca" href="#catalogo" onClick={() => { setEventoSeleccionado(null); setViendoMisActividades(false); setViendoHistorico(false); setViendoAvisos(false); }} aria-label="URJC Healthy Life, catálogo">
           <span className="marca__siglas">URJC</span>
           <span className="marca__separador" />
           <span className="marca__nombre">Healthy Life</span>
         </a>
         <nav className="navegacion" aria-label="Navegación principal">
-          <a className={!eventoSeleccionado && !creandoEvento && !viendoMisActividades && !viendoHistorico ? "navegacion__activo" : ""} href="#catalogo" onClick={() => { setEventoSeleccionado(null); setCreandoEvento(false); setEditandoId(null); setViendoMisActividades(false); setViendoHistorico(false); }}>
+          <a className={!eventoSeleccionado && !creandoEvento && !viendoMisActividades && !viendoHistorico && !viendoAvisos ? "navegacion__activo" : ""} href="#catalogo" onClick={() => { setEventoSeleccionado(null); setCreandoEvento(false); setEditandoId(null); setViendoMisActividades(false); setViendoHistorico(false); setViendoAvisos(false); }}>
             Actividades
           </a>
-          <a className={!eventoSeleccionado && !creandoEvento && viendoMisActividades ? "navegacion__activo" : ""} href="#mis-actividades" onClick={() => { setEventoSeleccionado(null); setCreandoEvento(false); setEditandoId(null); setViendoHistorico(false); setViendoMisActividades(true); }}>
+          <a className={!eventoSeleccionado && !creandoEvento && viendoMisActividades ? "navegacion__activo" : ""} href="#mis-actividades" onClick={() => { setEventoSeleccionado(null); setCreandoEvento(false); setEditandoId(null); setViendoHistorico(false); setViendoAvisos(false); setViendoMisActividades(true); }}>
             Mis actividades
           </a>
-          <a className={!eventoSeleccionado && !creandoEvento && viendoHistorico ? "navegacion__activo" : ""} href="#historico" onClick={() => { setEventoSeleccionado(null); setCreandoEvento(false); setEditandoId(null); setViendoMisActividades(false); setViendoHistorico(true); }}>
+          <a className={!eventoSeleccionado && !creandoEvento && viendoHistorico ? "navegacion__activo" : ""} href="#historico" onClick={() => { setEventoSeleccionado(null); setCreandoEvento(false); setEditandoId(null); setViendoMisActividades(false); setViendoAvisos(false); setViendoHistorico(true); }}>
             Histórico
           </a>
-          <button className="boton boton--primario" style={{ minHeight: '34px', padding: '6px 12px', fontSize: '13px' }} onClick={() => { setEventoSeleccionado(null); setEditandoId(null); setViendoMisActividades(false); setViendoHistorico(false); setCreandoEvento(true); }}>
+          <BotonAvisos
+            ref={botonAvisosRef}
+            estado={avisos.estado}
+            activo={!eventoSeleccionado && !creandoEvento && !editandoId && viendoAvisos}
+            onAbrir={() => { setEventoSeleccionado(null); setCreandoEvento(false); setEditandoId(null); setViendoMisActividades(false); setViendoHistorico(false); setViendoAvisos(true); }}
+          />
+          <button className="boton boton--primario" style={{ minHeight: '34px', padding: '6px 12px', fontSize: '13px' }} onClick={() => { setEventoSeleccionado(null); setEditandoId(null); setViendoMisActividades(false); setViendoHistorico(false); setViendoAvisos(false); setCreandoEvento(true); }}>
             Publicar actividad
           </button>
         </nav>
@@ -398,6 +409,15 @@ function App() {
 
           </div>
         </main>
+      ) : viendoAvisos ? (
+        <PanelNotificaciones
+          estado={avisos.estado}
+          onReintentar={avisos.reintentar}
+          onCerrar={() => {
+            setViendoAvisos(false);
+            requestAnimationFrame(() => botonAvisosRef.current?.focus());
+          }}
+        />
       ) : viendoHistorico ? (
         <PanelHistorico
           usuarioId={USUARIO_DEMO}

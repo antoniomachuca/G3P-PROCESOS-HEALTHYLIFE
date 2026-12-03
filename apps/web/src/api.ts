@@ -1,5 +1,5 @@
 import type { CuerpoActualizacion } from "./edicion";
-import type { BusquedaUbicacion, EstadoReserva, Evento, EventoConDistancia, ReservaUsuario, ResultadoReserva } from "./tipos";
+import type { BusquedaUbicacion, EstadoReserva, Evento, EventoConDistancia, Notificacion, ReservaUsuario, ResultadoReserva } from "./tipos";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -201,4 +201,14 @@ export async function cargarHistorico(usuarioId: string): Promise<Evento[]> {
   }
   const datos = (await respuesta.json()) as { eventos: Evento[] };
   return datos.eventos;
+}
+
+/** Avisos (HU-18 / G3P-86): recordatorios de actividades que aún no han empezado (GET /api/v1/me/notifications). */
+export async function cargarNotificaciones(usuarioId: string): Promise<Notificacion[]> {
+  const respuesta = await fetch("/api/v1/me/notifications", { headers: { "X-User-Id": usuarioId } });
+  if (!respuesta.ok) {
+    throw new ApiError(respuesta.status, "No se han podido cargar tus avisos.");
+  }
+  const datos = (await respuesta.json()) as { notificaciones: Notificacion[] };
+  return datos.notificaciones;
 }
