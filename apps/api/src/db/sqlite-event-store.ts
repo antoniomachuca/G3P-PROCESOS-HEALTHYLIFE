@@ -6,7 +6,7 @@ import { assertEvento, assertReserva, inscripcionCerradaPorLimite, type Evento, 
 import { ErrorDeReserva } from "../domain/errores-reserva.ts";
 import { asegurarOrganizador, ErrorDeEdicion, validarCambiosEvento } from "../domain/edicion-evento.ts";
 import { asegurarCancelable, ErrorDeCancelacion } from "../domain/cancelacion-evento.ts";
-import { buscarSolapamientoConfirmado } from "../domain/solapamiento.ts";
+import { MENSAJE_SOLAPAMIENTO, buscarSolapamientoConfirmado } from "../domain/solapamiento.ts";
 
 type EventoRow = {
   id: string;
@@ -425,6 +425,13 @@ export class SqliteEventStore implements EventStore {
             ? "Ya estás en la lista de espera de este evento"
             : "Ya tienes una reserva confirmada en este evento";
         throw new ErrorDeReserva("duplicada", mensaje);
+      }
+
+      // HU-16 / G3P-106: rechaza la inscripción si el usuario ya tiene otra reserva confirmada
+      // en el mismo intervalo horario (dentro de BEGIN IMMEDIATE para evitar carreras).
+      const solapado = buscarSolapamientoConfirmado(evento, this.listarEventosPorUsuario(usuario));
+      if (solapado) {
+        throw new ErrorDeReserva("solapamiento_horario", MENSAJE_SOLAPAMIENTO);
       }
 
       const actualizacion = this.db

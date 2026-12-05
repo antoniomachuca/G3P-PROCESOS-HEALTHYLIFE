@@ -103,12 +103,13 @@ export async function reservarPlaza(eventoId: string, usuarioId: string): Promis
     method: "POST",
     headers: { "X-User-Id": usuarioId },
   });
-  const cuerpo = (await respuesta.json()) as ResultadoReserva | { mensaje?: string };
+  const cuerpo = (await respuesta.json()) as ResultadoReserva | { mensaje?: string; codigo?: string };
 
   if (!respuesta.ok) {
     throw new ApiError(
       respuesta.status,
       "mensaje" in cuerpo && cuerpo.mensaje ? cuerpo.mensaje : "No se ha podido completar la reserva.",
+      "codigo" in cuerpo ? cuerpo.codigo : undefined,
     );
   }
 

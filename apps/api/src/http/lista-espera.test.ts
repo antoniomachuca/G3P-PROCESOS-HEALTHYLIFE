@@ -275,7 +275,11 @@ test("G3P-103: por HTTP la hora de inscripción se fija al guardar, no al llegar
 
 test("G3P-103: cada evento tiene su propia cola", () => {
   const { store } = almacenCompleto();
-  llenar(store, { id: "evt_otro" });
+  llenar(store, {
+    id: "evt_otro",
+    inicio: "2029-03-11T10:00:00+01:00",
+    fin: "2029-03-11T11:30:00+01:00",
+  });
   store.reservar(EVENTO, "usr_mock_a");
   store.reservar(EVENTO, "usr_mock_b");
   store.reservar("evt_otro", "usr_mock_b");

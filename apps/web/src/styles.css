@@ -439,6 +439,26 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   font-size: 14px;
 }
 
+/* HU-16 / G3P-106: aviso inline de solapamiento horario en tarjeta y ficha */
+.aviso-solapamiento {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--urjc-red);
+  border-radius: 4px;
+  background: var(--urjc-white);
+  color: var(--urjc-black);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.tarjeta-evento__solapamiento {
+  padding: 0 16px 14px;
+}
+.tarjeta-evento__solapamiento .aviso-solapamiento {
+  margin-top: 0;
+}
+
 /* HU-14 / G3P-101: botón de lista de espera e indicador de turno (Identidad URJC) */
 .boton--lista-espera {
   background: var(--urjc-black);
