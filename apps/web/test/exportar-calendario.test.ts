@@ -9,11 +9,13 @@ import {
   TEXTO_EXPORTAR_CALENDARIO,
   TEXTO_GOOGLE_CALENDAR,
   exportarCalendario,
+  guardarArchivo,
   nombreArchivoIcs,
   puedeExportarCalendario,
   urlGoogleCalendar,
 } from "../src/calendario";
-import { VistaBotonExportarCalendario } from "../src/components/BotonExportarCalendario";
+import { BotonExportarCalendario, VistaBotonExportarCalendario } from "../src/components/BotonExportarCalendario";
+import { PanelAccionesEvento } from "../src/components/PanelAccionesEvento";
 import { VistaPanelMisActividades } from "../src/components/PanelMisActividades";
 import type { Evento } from "../src/tipos";
 
@@ -151,4 +153,99 @@ test("HU-19: exportarCalendario guarda el archivo con el nombre de la API; Googl
   assert.equal(url.searchParams.get("dates"), "20270715T073000Z/20270715T084500Z");
   assert.equal(url.searchParams.get("location"), "Jardines del campus, Campus de Aranjuez, Aranjuez");
   assert.equal(url.searchParams.get("details"), "Punto de encuentro: Fuente central\nMaterial: Esterilla");
+});
+
+// --- G3P-126: pruebas de la exportación a calendario ---------------------------------
+
+test("ST3: en la ficha del histórico (solo lectura) el botón no llega a renderizarse", () => {
+  const boton = createElement(BotonExportarCalendario, { evento: evento(), usuarioId: "usr_mock_010" });
+  const historico = renderToString(createElement(PanelAccionesEvento, { soloLectura: true }, boton));
+  assert.doesNotMatch(historico, new RegExp(TEXTO_EXPORTAR_CALENDARIO));
+  const activa = renderToString(createElement(PanelAccionesEvento, { soloLectura: false }, boton));
+  assert.match(activa, new RegExp(TEXTO_EXPORTAR_CALENDARIO));
+});
+
+test("ST3: con fechas ilegibles se mantiene el botón del .ics pero no se ofrece Google Calendar", () => {
+  const html = renderToString(
+    createElement(BotonExportarCalendario, { evento: evento({ inicio: "sin fecha" }), usuarioId: "usr_mock_010" }),
+  );
+  assert.match(html, new RegExp(TEXTO_EXPORTAR_CALENDARIO));
+  assert.doesNotMatch(html, new RegExp(TEXTO_GOOGLE_CALENDAR));
+  assert.throws(() => urlGoogleCalendar(evento({ fin: "mañana" })), /Fecha no válida/);
+});
+
+test("ST3: Google Calendar sin material dice «No hace falta material específico»", () => {
+  const url = new URL(urlGoogleCalendar(evento({ material: [] })));
+  assert.equal(url.searchParams.get("details"), "Punto de encuentro: Fuente central\nNo hace falta material específico");
+});
+
+test("ST3: descargarCalendario usa un mensaje por defecto si el error no trae JSON y propaga los fallos de red", async () => {
+  const sinJson = mock.method(globalThis, "fetch", async () => new Response("Bad Gateway", { status: 502 }));
+  try {
+    await assert.rejects(descargarCalendario("evt_yoga", "usr_mock_010"), (error: unknown) => {
+      assert.ok(error instanceof ApiError);
+      assert.equal(error.status, 502);
+      assert.equal(error.message, "No se ha podido exportar el evento.");
+      return true;
+    });
+  } finally {
+    sinJson.mock.restore();
+  }
+
+  const red = mock.method(globalThis, "fetch", async () => {
+    throw new TypeError("Failed to fetch");
+  });
+  try {
+    await assert.rejects(descargarCalendario("evt_yoga", "usr_mock_010"), TypeError);
+  } finally {
+    red.mock.restore();
+  }
+});
+
+test("ST3: si la descarga falla, exportarCalendario lo propaga y no guarda ningún archivo", async () => {
+  let guardados = 0;
+  await assert.rejects(
+    exportarCalendario(evento(), "usr_mock_011", {
+      descargar: async () => {
+        throw new ApiError(403, "Solo puedes exportar actividades con plaza confirmada");
+      },
+      guardar: () => {
+        guardados++;
+      },
+    }),
+    ApiError,
+  );
+  assert.equal(guardados, 0);
+});
+
+test("ST3: guardarArchivo descarga con un enlace temporal y libera la URL del Blob", async (t) => {
+  const crear = t.mock.method(URL, "createObjectURL", () => "blob:http://localhost/ics-1");
+  const revocar = t.mock.method(URL, "revokeObjectURL", () => {});
+  const eventos: string[] = [];
+  const enlace = {
+    href: "",
+    download: "",
+    rel: "",
+    style: { display: "" },
+    click: () => eventos.push(`click ${enlace.download} ${enlace.href}`),
+    remove: () => eventos.push("remove"),
+  };
+  const doc = {
+    createElement: (etiqueta: string) => {
+      assert.equal(etiqueta, "a");
+      return enlace;
+    },
+    body: { appendChild: () => eventos.push("append") },
+  } as unknown as Document;
+
+  const blob = new Blob(["BEGIN:VCALENDAR\r\n"], { type: "text/calendar" });
+  guardarArchivo(blob, "healthy-life-yoga-al-aire-libre.ics", doc);
+
+  assert.equal(crear.mock.calls[0].arguments[0], blob);
+  assert.deepEqual(eventos, ["append", "click healthy-life-yoga-al-aire-libre.ics blob:http://localhost/ics-1", "remove"]);
+  assert.equal(enlace.style.display, "none");
+  // La URL se libera después, para no cortar la descarga que acaba de empezar.
+  assert.equal(revocar.mock.callCount(), 0);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(revocar.mock.calls[0].arguments, ["blob:http://localhost/ics-1"]);
 });
