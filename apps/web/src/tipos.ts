@@ -64,3 +64,21 @@ export type BusquedaUbicacion = {
 
 /** Evento devuelto por la búsqueda por ubicación: añade la distancia en km al punto buscado. */
 export type EventoConDistancia = Evento & { distanciaKm: number };
+
+// HU-18 / G3P-86: misma forma que GET /api/v1/me/notifications (contracts/notificaciones.ejemplo.json).
+export type TipoNotificacion = "recordatorio_24h";
+
+export type Notificacion = {
+  id: string;
+  tipo: TipoNotificacion;
+  usuarioId: string;
+  eventoId: string;
+  reservaId: string;
+  titulo: string;
+  mensaje: string;
+  inicio: string;
+  puntoEncuentro: string;
+  lugar: string;
+  material: string[];
+  creadaEn: string;
+};

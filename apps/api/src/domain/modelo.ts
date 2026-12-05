@@ -145,3 +145,48 @@ export function assertReserva(reserva: Reserva): void {
   }
 }
 
+
+/** HU-18 / G3P-85: tipos de aviso que genera E3. */
+export const TIPOS_NOTIFICACION = ["recordatorio_24h"] as const;
+export type TipoNotificacion = (typeof TIPOS_NOTIFICACION)[number];
+
+/** Forma pública de un aviso (contracts/notificaciones.ejemplo.json). */
+export type Notificacion = {
+  id: string;
+  tipo: TipoNotificacion;
+  usuarioId: string;
+  eventoId: string;
+  reservaId: string;
+  /** "Recordatorio: <título del evento>" */
+  titulo: string;
+  /** Texto completo, listo para mostrar. */
+  mensaje: string;
+  /** Copia de evento.inicio (ISO con offset). */
+  inicio: string;
+  puntoEncuentro: string;
+  /** lugar.nombre del evento. */
+  lugar: string;
+  material: string[];
+  creadaEn: string;
+};
+
+export function assertNotificacion(notificacion: Notificacion): void {
+  if (!notificacion.id.startsWith("ntf_") || notificacion.id.length <= 4) {
+    throw new Error("El identificador de la notificación debe empezar por ntf_");
+  }
+  if (!TIPOS_NOTIFICACION.includes(notificacion.tipo)) {
+    throw new Error("Tipo de notificación no reconocido");
+  }
+  if (notificacion.usuarioId.trim().length === 0) {
+    throw new Error("El usuario de la notificación es obligatorio");
+  }
+  if (!notificacion.eventoId.startsWith("evt_")) {
+    throw new Error("La notificación debe apuntar a un evento");
+  }
+  if (!notificacion.reservaId.startsWith("ins_")) {
+    throw new Error("La notificación debe apuntar a una reserva");
+  }
+  if (!Array.isArray(notificacion.material) || notificacion.material.some((item) => typeof item !== "string")) {
+    throw new Error("El material debe ser una lista de textos");
+  }
+}
