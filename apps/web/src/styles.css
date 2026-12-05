@@ -424,6 +424,15 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 .mi-actividad__titulo { font-size: 19px; font-weight: 700; line-height: 1.25; }
 .mi-actividad__dato { display: flex; align-items: flex-start; gap: 8px; color: var(--muted); font-size: 14px; }
 .mi-actividad__dato svg { flex: none; margin-top: 2px; }
+.mi-actividad--con-acciones { flex-direction: column; gap: 8px; }
+
+/* HU-19 / G3P-125: exportación a calendario. */
+.exportar-calendario { margin-top: 10px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.mi-actividad .exportar-calendario { margin-top: 0; }
+.boton--exportar { width: 100%; gap: 8px; }
+.exportar-calendario__google { color: var(--urjc-black); font-size: 13px; text-align: center; text-decoration: underline; }
+.exportar-calendario__google:hover, .exportar-calendario__google:focus-visible { color: var(--urjc-red); }
+.exportar-calendario__error { margin: 0; color: var(--urjc-red); font-size: 12px; font-weight: 700; text-align: center; }
 .estado-pagina--vacio { min-height: 220px; }
 .estado-pagina--vacio .boton { justify-self: center; text-decoration: none; }
 .reserva-panel--solo-lectura p:last-child { margin-bottom: 0; color: var(--muted); line-height: 1.5; }

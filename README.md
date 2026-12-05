@@ -148,6 +148,8 @@ HU-19 (G3P-124): `GET /api/v1/events/{id}/calendar.ics` descarga el evento en fo
 curl -OJ http://127.0.0.1:3001/api/v1/events/evt_001/calendar.ics -H 'X-User-Id: usr_mock_010'
 ```
 
+HU-19 (G3P-125): con plaza confirmada en un evento abierto, la ficha del evento (debajo de **Cancelar inscripción**) y cada tarjeta de **Mis actividades** muestran **Exportar a calendario**, que descarga ese `.ics` con la cabecera `X-User-Id` y lo guarda como `healthy-life-<titulo>.ics`. Si falla, el botón avisa de que no se ha podido exportar y se puede reintentar. Debajo, **Añadir a Google Calendar** abre en otra pestaña la plantilla de Google Calendar con el título, el horario y la ubicación rellenos. No aparece en lista de espera, sin reserva, en eventos cancelados ni en el histórico.
+
 G3P-33 deja el modelo en SQLite y G3P-34 el `POST /api/v1/events/{id}/reservations` con la transacción que evita el sobrecupo. G3P-18 incorpora el formulario de alta de actividades. El catálogo, las reservas y el alta web consumen esa API; la demo completa se levanta con Docker Compose.
 
 
