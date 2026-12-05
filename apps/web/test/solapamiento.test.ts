@@ -50,11 +50,74 @@ describe("HU-16 / G3P-106: solapamiento horario en cliente API y aviso visual", 
 
   it("AvisoSolapamiento pinta role='alert' con el texto oficial cuando hay conflicto y nada si no lo hay", () => {
     assert.equal(renderToString(React.createElement(AvisoSolapamiento, { mensaje: null })), "");
+    assert.equal(renderToString(React.createElement(AvisoSolapamiento, { mensaje: undefined })), "");
+    assert.equal(renderToString(React.createElement(AvisoSolapamiento, { mensaje: "" })), "");
     const html = renderToString(
       React.createElement(AvisoSolapamiento, { mensaje: MENSAJE_SOLAPAMIENTO }),
     );
     assert.match(html, /class="aviso-solapamiento"/);
     assert.match(html, /role="alert"/);
     assert.match(html, /Ya tienes una actividad reservada en este intervalo/);
+  });
+});
+
+describe("HU-16 / G3P-107: cobertura adicional de clasificación de errores y flujo de reserva", () => {
+  it("reconoce solapamiento por código o por 409 con el mensaje oficial y descarta otros estados HTTP", () => {
+    assert.equal(esErrorDeSolapamiento(new ApiError(409, "", "solapamiento_horario")), true);
+    assert.equal(esErrorDeSolapamiento(new ApiError(409, MENSAJE_SOLAPAMIENTO)), true);
+    assert.equal(esErrorDeSolapamiento(new ApiError(400, MENSAJE_SOLAPAMIENTO)), false);
+    assert.equal(esErrorDeSolapamiento(new ApiError(500, MENSAJE_SOLAPAMIENTO)), false);
+    assert.equal(esErrorDeSolapamiento("solapamiento_horario"), false);
+    assert.equal(esErrorDeSolapamiento(null), false);
+  });
+
+  it("mensajeErrorReserva aplica el texto oficial si llega vacío en un error de solapamiento y fallback genérico en otros ApiError", () => {
+    assert.equal(
+      mensajeErrorReserva(new ApiError(409, "", "solapamiento_horario")),
+      "Ya tienes una actividad reservada en este intervalo",
+    );
+    assert.equal(
+      mensajeErrorReserva(new ApiError(409, "No quedan plazas disponibles")),
+      "No quedan plazas disponibles",
+    );
+    assert.equal(
+      mensajeErrorReserva(new ApiError(500, "")),
+      "No se ha podido completar la reserva.",
+    );
+  });
+
+  it("reservarPlaza envía POST con X-User-Id y devuelve la reserva cuando no hay solapamiento", async () => {
+    const original = globalThis.fetch;
+    let urlLlamada = "";
+    let metodoLlamado = "";
+    let usuarioHeader = "";
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      urlLlamada = String(input);
+      metodoLlamado = init?.method ?? "GET";
+      usuarioHeader = (init?.headers as Record<string, string>)?.["X-User-Id"] ?? "";
+      return new Response(
+        JSON.stringify({
+          id: "ins_ok_01",
+          eventoId: "evt_vie_yoga",
+          usuarioId: "usr_mock_010",
+          estado: "confirmada",
+          creadaEn: "2026-12-05T11:00:00+01:00",
+          plazasDisponibles: 3,
+          turno: null,
+        }),
+        { status: 201 },
+      );
+    }) as typeof fetch;
+
+    try {
+      const resultado = await reservarPlaza("evt_vie_yoga", "usr_mock_010");
+      assert.equal(metodoLlamado, "POST");
+      assert.equal(urlLlamada, "/api/v1/events/evt_vie_yoga/reservations");
+      assert.equal(usuarioHeader, "usr_mock_010");
+      assert.equal(resultado.estado, "confirmada");
+      assert.equal(resultado.plazasDisponibles, 3);
+    } finally {
+      globalThis.fetch = original;
+    }
   });
 });

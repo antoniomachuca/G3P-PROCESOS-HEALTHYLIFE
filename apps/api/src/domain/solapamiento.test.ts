@@ -162,3 +162,49 @@ test("G3P-105: SqliteEventStore detecta solapamiento solo con reservas confirmad
   assert.equal(store.cancelarReserva(padelViernes.id, "usr_1", ahora).reserva.estado, "cancelada");
   assert.equal(store.buscarSolapamientoConfirmado(futbolSolapa.id, "usr_1"), undefined);
 });
+
+// HU-16 / G3P-27 (G3P-107 / HU16-ST3): casos límite, simetría, medianoche y estados de evento.
+
+test("G3P-107: fronteras al segundo, medianoche, simetría e intervalos inválidos en seSolapanHorarios", () => {
+  const base = { inicio: "2026-12-11T18:00:00+01:00", fin: "2026-12-11T19:30:00+01:00" };
+
+  // Solapamiento de 1 segundo al final y al principio
+  const solapaUnSegundoAlFinal = { inicio: "2026-12-11T19:29:59+01:00", fin: "2026-12-11T20:30:00+01:00" };
+  const solapaUnSegundoAlInicio = { inicio: "2026-12-11T17:00:00+01:00", fin: "2026-12-11T18:00:01+01:00" };
+  assert.equal(seSolapanHorarios(base, solapaUnSegundoAlFinal), true);
+  assert.equal(seSolapanHorarios(solapaUnSegundoAlFinal, base), true);
+  assert.equal(seSolapanHorarios(base, solapaUnSegundoAlInicio), true);
+  assert.equal(seSolapanHorarios(solapaUnSegundoAlInicio, base), true);
+
+  // Actividad que cruza la medianoche (23:00 del viernes a 01:00 del sábado)
+  const nocturna = { inicio: "2026-12-11T23:00:00+01:00", fin: "2026-12-12T01:00:00+01:00" };
+  const madrugadaSolapa = { inicio: "2026-12-12T00:30:00+01:00", fin: "2026-12-12T02:00:00+01:00" };
+  const madrugadaConsecutiva = { inicio: "2026-12-12T01:00:00+01:00", fin: "2026-12-12T02:00:00+01:00" };
+  assert.equal(seSolapanHorarios(nocturna, madrugadaSolapa), true);
+  assert.equal(seSolapanHorarios(madrugadaSolapa, nocturna), true);
+  assert.equal(seSolapanHorarios(nocturna, madrugadaConsecutiva), false);
+  assert.equal(seSolapanHorarios(madrugadaConsecutiva, nocturna), false);
+
+  // Intervalos degenerados o fechas no parseables devuelven false sin lanzar error
+  assert.equal(
+    seSolapanHorarios(base, { inicio: "2026-12-11T18:30:00+01:00", fin: "2026-12-11T18:30:00+01:00" }),
+    false,
+  );
+  assert.equal(
+    seSolapanHorarios(base, { inicio: "2026-12-11T19:00:00+01:00", fin: "2026-12-11T18:30:00+01:00" }),
+    false,
+  );
+  assert.equal(
+    seSolapanHorarios(base, { inicio: "fecha-invalida", fin: "2026-12-11T20:00:00+01:00" }),
+    false,
+  );
+});
+
+test("G3P-107: buscarSolapamientoConfirmado devuelve undefined con usuario vacío o evento inexistente", () => {
+  const store = crearAlmacen();
+  const evento = crearEvento("evt_unico", "2026-12-11T18:00:00+01:00", "2026-12-11T19:30:00+01:00");
+  store.guardarEvento(evento);
+
+  assert.equal(store.buscarSolapamientoConfirmado(evento.id, "   "), undefined);
+  assert.equal(store.buscarSolapamientoConfirmado("evt_no_existe", "usr_1"), undefined);
+});
