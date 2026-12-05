@@ -14,6 +14,7 @@ import {
   filtrarCatalogo,
 } from "../domain/catalogo.ts";
 import { leerBusquedaUbicacion } from "./busqueda-ubicacion.ts";
+import { eventoDeRutaCalendario, manejarCalendario } from "./calendario.ts";
 import { manejarEventosUsuario } from "./eventos-usuario.ts";
 import { esRutaNotificacionesUsuario, manejarNotificacionesUsuario } from "./notificaciones.ts";
 import type { SqliteNotificacionStore } from "../db/sqlite-notificacion-store.ts";
@@ -37,6 +38,12 @@ export function manejarReservas(
       return;
     }
     manejarNotificacionesUsuario(notificaciones, req, res);
+    return;
+  }
+  // HU-19 / G3P-124: exportación del evento a calendario externo (.ics).
+  const eventoCalendario = eventoDeRutaCalendario(rutaPedida);
+  if (eventoCalendario !== null) {
+    manejarCalendario(store, eventoCalendario, req, res, ahora);
     return;
   }
 

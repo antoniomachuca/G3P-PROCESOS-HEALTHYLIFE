@@ -142,6 +142,12 @@ HU-18 (G3P-84 y G3P-85): al arrancar con `npm start`, la API revisa cada 60 s (y
 curl http://127.0.0.1:3001/api/v1/me/notifications -H 'X-User-Id: usr_mock_010'
 ```
 
+HU-19 (G3P-124): `GET /api/v1/events/{id}/calendar.ics` descarga el evento en formato iCalendar (RFC 5545) para importarlo en Google Calendar, Apple Calendar u Outlook. Solo lo obtiene el usuario de la cabecera `X-User-Id` con reserva `confirmada`: sin cabecera responde `400`, si el evento no existe `404`, si está cancelado `409` y si el usuario no tiene plaza confirmada (lista de espera, cancelada o sin reserva) `403`, siempre con `{ "mensaje" }`. La respuesta `200` es `text/calendar; charset=utf-8` con `Content-Disposition: attachment; filename="healthy-life-<titulo>.ics"`. El archivo lleva el título (`SUMMARY`), la ubicación (`LOCATION`: instalación, dirección y municipio, y `GEO` con las coordenadas), el inicio y el fin en UTC (`DTSTART`/`DTEND`, así cada calendario lo muestra en su hora local) y, en `DESCRIPTION`, el punto de encuentro, el material y la descripción. El `UID` es fijo por evento: si se vuelve a exportar, el calendario lo actualiza en vez de duplicarlo. Ejemplo en `contracts/calendario.ejemplo.ics`.
+
+```bash
+curl -OJ http://127.0.0.1:3001/api/v1/events/evt_001/calendar.ics -H 'X-User-Id: usr_mock_010'
+```
+
 G3P-33 deja el modelo en SQLite y G3P-34 el `POST /api/v1/events/{id}/reservations` con la transacción que evita el sobrecupo. G3P-18 incorpora el formulario de alta de actividades. El catálogo, las reservas y el alta web consumen esa API; la demo completa se levanta con Docker Compose.
 
 
