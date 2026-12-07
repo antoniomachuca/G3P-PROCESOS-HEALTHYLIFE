@@ -20,6 +20,8 @@ import {
 import { FormularioEvento } from "./FormularioEvento";
 import { BotonCancelarEvento } from "./components/BotonCancelarEvento";
 import { inscripcionCerrada } from "./cancelacion";
+import { esErrorDeSolapamiento, mensajeErrorReserva } from "./solapamiento";
+import { AvisoSolapamiento } from "./components/AvisoSolapamiento";
 import { BotonCancelarInscripcion } from "./components/BotonCancelarInscripcion";
 import { BotonReserva, formatearTurnoListaEspera } from "./components/BotonReserva";
 import { FormularioEdicionEvento } from "./components/FormularioEdicionEvento";
@@ -69,6 +71,7 @@ function App() {
   const avisos = useNotificaciones(USUARIO_DEMO);
   const [reservandoId, setReservandoId] = useState("");
   const [reservas, setReservas] = useState<Record<string, ReservaUsuario>>({});
+  const [solapamientoPorEvento, setSolapamientoPorEvento] = useState<Record<string, string>>({});
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [scrollPrevio, setScrollPrevio] = useState(0);
   const [ubicacionTexto, setUbicacionTexto] = useState("");
@@ -141,6 +144,12 @@ function App() {
     if (reservandoId || reservas[evento.id] || inscripcionCerrada(evento.fechaLimiteInscripcion)) return;
     setReservandoId(evento.id);
     setAviso(null);
+    setSolapamientoPorEvento((actuales) => {
+      if (!(evento.id in actuales)) return actuales;
+      const siguientes = { ...actuales };
+      delete siguientes[evento.id];
+      return siguientes;
+    });
 
     try {
       const resultado = await reservarPlaza(evento.id, USUARIO_DEMO);
@@ -168,7 +177,11 @@ function App() {
               : `Reserva registrada como «En Espera» en «${evento.titulo}».`,
       });
     } catch (error) {
-      if (error instanceof ApiError && error.status === 409) {
+      if (esErrorDeSolapamiento(error)) {
+        const texto = mensajeErrorReserva(error);
+        setSolapamientoPorEvento((actuales) => ({ ...actuales, [evento.id]: texto }));
+        setAviso({ tipo: "error", texto });
+      } else if (error instanceof ApiError && error.status === 409) {
         setAviso({
           tipo: "error",
           texto: error.message || "El aforo ha cambiado. Hemos actualizado las plazas disponibles.",
@@ -179,7 +192,7 @@ function App() {
       } else {
         setAviso({
           tipo: "error",
-          texto: error instanceof ApiError ? error.message : "No se ha podido contactar con el servicio de reservas.",
+          texto: mensajeErrorReserva(error),
         });
       }
     } finally {
@@ -196,6 +209,7 @@ function App() {
         delete nuevo[eventoId];
         return nuevo;
       });
+      setSolapamientoPorEvento({});
       setEventos((actuales) =>
         actuales.map((actual) =>
           actual.id === eventoId ? { ...actual, plazasDisponibles: resultado.plazasDisponibles } : actual,
@@ -386,6 +400,7 @@ function App() {
                   reserva={reservas[eventoSeleccionado.id]}
                   onReservar={() => void gestionarReserva(eventoSeleccionado)}
                 />
+                <AvisoSolapamiento mensaje={solapamientoPorEvento[eventoSeleccionado.id]} />
                 {reservas[eventoSeleccionado.id] && (
                   <BotonCancelarInscripcion
                     eventoId={eventoSeleccionado.id}
@@ -549,6 +564,7 @@ function App() {
                     evento={evento}
                     reservando={reservandoId === evento.id}
                     reserva={reservas[evento.id]}
+                    avisoSolapamiento={solapamientoPorEvento[evento.id]}
                     onAbrir={() => { setScrollPrevio(window.scrollY); setEventoSeleccionado(evento); }}
                     onReservar={() => void gestionarReserva(evento)}
                     onConfirmarCancelacion={gestionarCancelacion}
@@ -625,6 +641,7 @@ function TarjetaEvento({
   evento,
   reservando,
   reserva,
+  avisoSolapamiento,
   onAbrir,
   onReservar,
   onConfirmarCancelacion,
@@ -632,6 +649,7 @@ function TarjetaEvento({
   evento: Evento & { distanciaKm?: number };
   reservando: boolean;
   reserva?: ReservaUsuario;
+  avisoSolapamiento?: string;
   onAbrir: () => void;
   onReservar: () => void;
   onConfirmarCancelacion?: (eventoId: string) => void;
@@ -679,6 +697,11 @@ function TarjetaEvento({
           <BotonReserva evento={evento} reservando={reservando} onReservar={onReservar} />
         )}
       </div>
+      {avisoSolapamiento && (
+        <div className="tarjeta-evento__solapamiento">
+          <AvisoSolapamiento mensaje={avisoSolapamiento} />
+        </div>
+      )}
     </article>
   );
 }

@@ -6,6 +6,7 @@ import { assertEvento, assertReserva, inscripcionCerradaPorLimite, type Evento, 
 import { ErrorDeReserva } from "../domain/errores-reserva.ts";
 import { asegurarOrganizador, ErrorDeEdicion, validarCambiosEvento } from "../domain/edicion-evento.ts";
 import { asegurarCancelable, ErrorDeCancelacion } from "../domain/cancelacion-evento.ts";
+import { MENSAJE_SOLAPAMIENTO, buscarSolapamientoConfirmado } from "../domain/solapamiento.ts";
 
 type EventoRow = {
   id: string;
@@ -272,6 +273,19 @@ export class SqliteEventStore implements EventStore {
     return rows.map(eventoDesdeFila);
   }
 
+  /**
+   * HU-16 / G3P-105: detecta si el usuario ya tiene alguna reserva confirmada en un evento abierto
+   * cuyo intervalo horario [inicio, fin) se solape con el evento indicado.
+   */
+  buscarSolapamientoConfirmado(eventoId: string, usuarioId: string): Evento | undefined {
+    const usuario = usuarioId.trim();
+    if (!usuario) return undefined;
+    const objetivo = this.obtenerEvento(eventoId);
+    if (!objetivo) return undefined;
+    const confirmados = this.listarEventosPorUsuario(usuario);
+    return buscarSolapamientoConfirmado(objetivo, confirmados);
+  }
+
 
   actualizarEvento(id: string, cuerpo: unknown, usuarioId: string, ahora: Date = new Date()): Evento {
     // BEGIN IMMEDIATE: ninguna reserva puede colarse entre la comprobación del aforo y la escritura.
@@ -411,6 +425,13 @@ export class SqliteEventStore implements EventStore {
             ? "Ya estás en la lista de espera de este evento"
             : "Ya tienes una reserva confirmada en este evento";
         throw new ErrorDeReserva("duplicada", mensaje);
+      }
+
+      // HU-16 / G3P-106: rechaza la inscripción si el usuario ya tiene otra reserva confirmada
+      // en el mismo intervalo horario (dentro de BEGIN IMMEDIATE para evitar carreras).
+      const solapado = buscarSolapamientoConfirmado(evento, this.listarEventosPorUsuario(usuario));
+      if (solapado) {
+        throw new ErrorDeReserva("solapamiento_horario", MENSAJE_SOLAPAMIENTO);
       }
 
       const actualizacion = this.db

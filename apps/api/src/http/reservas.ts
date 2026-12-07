@@ -364,10 +364,18 @@ function manejarErrorReserva(res: ServerResponse, error: unknown, fallbackMensaj
   if (error instanceof ErrorDeReserva) {
     let status = 400;
     if (error.codigo === "no_encontrado") status = 404;
-    else if (error.codigo === "duplicada" || error.codigo === "ya_cancelada") status = 409;
-    else if (error.codigo === "evento_iniciado" || error.codigo === "inscripcion_cerrada") status = 400;
-    else if (error.codigo === "usuario_invalido") status = 400;
-    responder(res, status, { mensaje: error.message });
+    else if (error.codigo === "duplicada" || error.codigo === "ya_cancelada" || error.codigo === "solapamiento_horario") {
+      status = 409;
+    } else if (error.codigo === "evento_iniciado" || error.codigo === "inscripcion_cerrada") {
+      status = 400;
+    } else if (error.codigo === "usuario_invalido") {
+      status = 400;
+    }
+    const cuerpo =
+      error.codigo === "solapamiento_horario"
+        ? { codigo: error.codigo, mensaje: error.message }
+        : { mensaje: error.message };
+    responder(res, status, cuerpo);
     return;
   }
   responder(res, 500, { mensaje: fallbackMensaje });
