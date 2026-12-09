@@ -1,17 +1,17 @@
 import type { SqliteNotificacionStore } from "../db/sqlite-notificacion-store.ts";
 import type { EventStore } from "../domain/event-store.ts";
 import { construirRecordatorio, seleccionarReservasPendientes } from "../domain/recordatorios.ts";
-
-export type Reloj = () => Date;
+import {
+  iniciarProgramadorPeriodico,
+  INTERVALO_CICLO_MS,
+  type OpcionesProgramadorPeriodico,
+} from "./programador-periodico.ts";
 
 /** Cada cuánto se revisan las reservas pendientes de recordatorio. */
-export const INTERVALO_RECORDATORIOS_MS = 60_000;
+export const INTERVALO_RECORDATORIOS_MS = INTERVALO_CICLO_MS;
 
-export type OpcionesProgramador = {
-  ejecutarCiclo: (ahora: Date) => void | Promise<void>;
-  reloj?: Reloj;
-  intervaloMs?: number;
-};
+export type Reloj = () => Date;
+export type OpcionesProgramador = Omit<OpcionesProgramadorPeriodico, "etiqueta">;
 
 /**
  * Ejecuta un ciclo al arrancar y luego cada `intervaloMs`. Si un ciclo sigue en curso
@@ -19,31 +19,7 @@ export type OpcionesProgramador = {
  * Un error del ciclo se registra y no tumba la API. Devuelve `detener()`.
  */
 export function iniciarProgramadorRecordatorios(opciones: OpcionesProgramador): () => void {
-  const { ejecutarCiclo, reloj = () => new Date(), intervaloMs = INTERVALO_RECORDATORIOS_MS } = opciones;
-  let enCurso = false;
-
-  const lanzar = async (): Promise<void> => {
-    if (enCurso) {
-      return;
-    }
-    enCurso = true;
-    try {
-      await ejecutarCiclo(reloj());
-    } catch (error) {
-      console.error("[recordatorios] error en el ciclo:", error);
-    } finally {
-      enCurso = false;
-    }
-  };
-
-  void lanzar();
-  const temporizador = setInterval(() => {
-    void lanzar();
-  }, intervaloMs);
-
-  return () => {
-    clearInterval(temporizador);
-  };
+  return iniciarProgramadorPeriodico({ ...opciones, etiqueta: "recordatorios" });
 }
 
 /**

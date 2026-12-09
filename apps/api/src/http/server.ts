@@ -8,6 +8,7 @@ import { SqliteEventStore } from "../db/sqlite-event-store.ts";
 import { SqliteNotificacionStore } from "../db/sqlite-notificacion-store.ts";
 import { manejarReservas } from "./reservas.ts";
 import { crearCicloRecordatorios, iniciarProgramadorRecordatorios } from "../jobs/programador-recordatorios.ts";
+import { crearCicloAsistencias, iniciarProgramadorAsistencias } from "../jobs/programador-asistencias.ts";
 
 const PUERTO = 3001;
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -43,5 +44,7 @@ if (esPrincipal) {
   });
   // HU-18 / G3P-84 y G3P-85: cada minuto se generan los recordatorios de las próximas 24 h.
   iniciarProgramadorRecordatorios({ ejecutarCiclo: crearCicloRecordatorios(store, notificaciones) });
+  // HU-20 / G3P-110: las reservas confirmadas pasan a no presentado cuando acaba la actividad.
+  iniciarProgramadorAsistencias({ ejecutarCiclo: crearCicloAsistencias(store) });
 }
 

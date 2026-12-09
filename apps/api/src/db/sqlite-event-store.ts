@@ -176,6 +176,29 @@ export class SqliteEventStore implements EventStore {
     return rows.map(reservaDesdeFila);
   }
 
+  marcarNoPresentados(ahora: Date = new Date()): number {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const resultado = this.db
+        .prepare(
+          `UPDATE reservas
+           SET estado = 'no_presentado'
+           WHERE estado = 'confirmada'
+             AND evento_id IN (
+               SELECT id FROM eventos
+               WHERE estado != 'cancelada' AND julianday(fin) <= julianday(?)
+             )`,
+        )
+        .run(fechaIsoConOffset(ahora));
+      const actualizadas = Number(resultado.changes);
+      this.db.exec("COMMIT");
+      return actualizadas;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
   marcarAsistencia(eventoId: string, reservaId: string, organizadorId: string, ahora: Date = new Date()): Reserva {
     this.db.exec("BEGIN IMMEDIATE");
     try {
