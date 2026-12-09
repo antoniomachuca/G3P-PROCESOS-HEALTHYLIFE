@@ -68,6 +68,7 @@ export type Reserva = {
   usuarioId: string;
   estado: EstadoReserva;
   creadaEn: string;
+  asistidaEn?: string | null;
 };
 
 export type CatalogoEventos = {

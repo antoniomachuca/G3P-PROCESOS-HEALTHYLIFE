@@ -60,6 +60,8 @@ test("la migración crea eventos y reservas y no se vuelve a aplicar", () => {
   assert.ok(columnas.includes("aforo_minimo"));
   assert.ok(columnas.includes("fecha_limite_inscripcion"));
   assert.ok(columnas.includes("estado"));
+  const columnasReserva = db.prepare("PRAGMA table_info(reservas)").all().map((row) => String(row.name));
+  assert.ok(columnasReserva.includes("asistida_en"));
 
   const otraVez = migrate(db);
   assert.deepEqual(otraVez, []);
