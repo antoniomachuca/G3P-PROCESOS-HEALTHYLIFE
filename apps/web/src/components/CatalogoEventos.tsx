@@ -5,6 +5,7 @@ import {
   DIAS_SEMANA_FILTRO,
   FRANJAS_HORARIAS_FILTRO,
   MENSAJE_SIN_EVENTOS_CATEGORIA,
+  MENSAJE_SIN_EVENTOS_HORARIO,
   MENSAJE_SIN_EVENTOS_NIVEL,
   NIVELES_FILTRO,
   NOMBRE_DEPORTE,
@@ -227,11 +228,31 @@ export function CatalogoEventos({
       {estado.tipo === 'listo' && total === 0 && (
         <div className="mensaje estado-pagina" role="status">
           <p>
-            {nivelActivo !== 'todos'
-              ? MENSAJE_SIN_EVENTOS_NIVEL
-              : MENSAJE_SIN_EVENTOS_CATEGORIA}
+            {diasActivos.length > 0 || franjaActiva !== 'todas'
+              ? MENSAJE_SIN_EVENTOS_HORARIO
+              : nivelActivo !== 'todos'
+                ? MENSAJE_SIN_EVENTOS_NIVEL
+                : MENSAJE_SIN_EVENTOS_CATEGORIA}
           </p>
           <div className="acciones-estado-vacio">
+            {diasActivos.length > 0 && (
+              <button
+                type="button"
+                className="boton boton--secundario boton--auto"
+                onClick={() => seleccionarDia('todos')}
+              >
+                Ver todos los días
+              </button>
+            )}
+            {franjaActiva !== 'todas' && (
+              <button
+                type="button"
+                className="boton boton--secundario boton--auto"
+                onClick={() => seleccionarFranja('todas')}
+              >
+                Ver todas las franjas
+              </button>
+            )}
             {nivelActivo !== 'todos' && (
               <button
                 type="button"
@@ -250,13 +271,15 @@ export function CatalogoEventos({
                 Ver todos los deportes
               </button>
             )}
-            {(nivelActivo !== 'todos' || deporteActivo !== 'todos') && (
+            {(nivelActivo !== 'todos' || deporteActivo !== 'todos' || diasActivos.length > 0 || franjaActiva !== 'todas') && (
               <button
                 type="button"
                 className="boton boton--primario boton--auto"
                 onClick={() => {
                   seleccionarNivel('todos');
                   seleccionarDeporte('todos');
+                  seleccionarDia('todos');
+                  seleccionarFranja('todas');
                 }}
               >
                 Restablecer todos los filtros

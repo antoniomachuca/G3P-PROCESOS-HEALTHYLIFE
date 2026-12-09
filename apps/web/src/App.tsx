@@ -6,6 +6,7 @@ import {
   DIAS_SEMANA_FILTRO,
   FRANJAS_HORARIAS_FILTRO,
   MENSAJE_SIN_EVENTOS_CATEGORIA,
+  MENSAJE_SIN_EVENTOS_HORARIO,
   MENSAJE_SIN_EVENTOS_NIVEL,
   NIVELES_FILTRO,
   NOMBRE_DEPORTE,
@@ -623,15 +624,35 @@ function App() {
                 <p>
                   {busquedaActiva && resultadosUbicacion?.length === 0
                     ? textoSinResultadosUbicacion(busquedaActiva)
-                    : nivelActivo !== "todos"
-                      ? MENSAJE_SIN_EVENTOS_NIVEL
-                      : MENSAJE_SIN_EVENTOS_CATEGORIA}
+                    : diasActivos.length > 0 || franjaActiva !== "todas"
+                      ? MENSAJE_SIN_EVENTOS_HORARIO
+                      : nivelActivo !== "todos"
+                        ? MENSAJE_SIN_EVENTOS_NIVEL
+                        : MENSAJE_SIN_EVENTOS_CATEGORIA}
                 </p>
-                {(deporteActivo !== "todos" || nivelActivo !== "todos" || consulta.trim() !== "" || busquedaActiva !== null) && (
+                {(deporteActivo !== "todos" || nivelActivo !== "todos" || diasActivos.length > 0 || franjaActiva !== "todas" || consulta.trim() !== "" || busquedaActiva !== null) && (
                   <div className="acciones-estado-vacio">
                     {busquedaActiva && (
                       <button className="boton boton--secundario" type="button" onClick={quitarBusquedaUbicacion}>
                         Quitar búsqueda
+                      </button>
+                    )}
+                    {diasActivos.length > 0 && (
+                      <button
+                        className="boton boton--secundario"
+                        type="button"
+                        onClick={() => setDiasActivos([])}
+                      >
+                        Ver todos los días
+                      </button>
+                    )}
+                    {franjaActiva !== "todas" && (
+                      <button
+                        className="boton boton--secundario"
+                        type="button"
+                        onClick={() => setFranjaActiva("todas")}
+                      >
+                        Ver todas las franjas
                       </button>
                     )}
                     {nivelActivo !== "todos" && (
@@ -652,13 +673,15 @@ function App() {
                         Ver todos los deportes
                       </button>
                     )}
-                    {(deporteActivo !== "todos" || nivelActivo !== "todos" || consulta.trim() !== "") && (
+                    {(deporteActivo !== "todos" || nivelActivo !== "todos" || diasActivos.length > 0 || franjaActiva !== "todas" || consulta.trim() !== "") && (
                       <button
                         className="boton boton--primario"
                         type="button"
                         onClick={() => {
                           setDeporteActivo("todos");
                           setNivelActivo("todos");
+                          setDiasActivos([]);
+                          setFranjaActiva("todas");
                           setConsulta("");
                         }}
                       >

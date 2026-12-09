@@ -73,6 +73,8 @@ export const NOMBRE_FRANJA_HORARIA: Record<FranjaHoraria, string> = {
 export const MENSAJE_SIN_EVENTOS_CATEGORIA = 'No hay eventos disponibles en esta categoría actualmente';
 export const MENSAJE_SIN_EVENTOS_NIVEL =
   'No hay actividades disponibles para este nivel de exigencia actualmente. Te sugerimos restablecer los filtros.';
+export const MENSAJE_SIN_EVENTOS_HORARIO =
+  'No hay actividades disponibles para los días y franja horaria seleccionados. Te sugerimos ajustar o restablecer los filtros.';
 
 export type FiltrosCatalogo = {
   deporte?: Deporte | 'todos';

@@ -322,3 +322,43 @@ test("POST /api/v1/events crea un nuevo evento", async () => {
 
   servidor.close();
 });
+
+test("HU-06 / G3P-17: GET /api/v1/events en SQLite filtra por días de la semana y franja horaria", async () => {
+  const store = almacen();
+  store.guardarEvento(eventoDePrueba({
+    id: "evt_sabado_manana",
+    inicio: "2028-10-14T10:00:00+02:00", // Sábado 10:00
+    fin: "2028-10-14T11:30:00+02:00",
+  }));
+  store.guardarEvento(eventoDePrueba({
+    id: "evt_domingo_tarde",
+    inicio: "2028-10-15T17:00:00+02:00", // Domingo 17:00
+    fin: "2028-10-15T18:30:00+02:00",
+  }));
+  store.guardarEvento(eventoDePrueba({
+    id: "evt_lunes_manana",
+    inicio: "2028-10-16T09:00:00+02:00", // Lunes 09:00
+    fin: "2028-10-16T10:00:00+02:00",
+  }));
+
+  const servidor = createServer((req, res) => {
+    manejarReservas(store, req, res);
+  });
+  await escuchar(servidor);
+  const puerto = (servidor.address() as AddressInfo).port;
+
+  try {
+    const resOk = await fetch(`http://127.0.0.1:${puerto}/api/v1/events?dias=sabado,domingo&franja=manana`);
+    assert.equal(resOk.status, 200);
+    const cuerpo = (await resOk.json()) as { eventos: Evento[] };
+    assert.deepEqual(cuerpo.eventos.map((e) => e.id), ["evt_sabado_manana"]);
+
+    const resErrDia = await fetch(`http://127.0.0.1:${puerto}/api/v1/events?dias=invalido`);
+    assert.equal(resErrDia.status, 400);
+
+    const resErrFranja = await fetch(`http://127.0.0.1:${puerto}/api/v1/events?franja=invalida`);
+    assert.equal(resErrFranja.status, 400);
+  } finally {
+    servidor.close();
+  }
+});
