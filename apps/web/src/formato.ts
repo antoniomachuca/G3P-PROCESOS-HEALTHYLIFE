@@ -1,4 +1,4 @@
-import type { BusquedaUbicacion, Deporte, Evento, Nivel } from './tipos';
+import type { BusquedaUbicacion, Deporte, DiaSemana, Evento, FranjaHoraria, Nivel } from './tipos';
 
 export const NOMBRE_DEPORTE: Record<Deporte, string> = {
   futbol: 'Fútbol',
@@ -32,6 +32,44 @@ export const NIVELES_FILTRO: ReadonlyArray<Nivel | 'todos'> = [
   'competicion',
 ];
 
+export const DIAS_SEMANA: ReadonlyArray<DiaSemana> = [
+  'lunes',
+  'martes',
+  'miercoles',
+  'jueves',
+  'viernes',
+  'sabado',
+  'domingo',
+];
+
+export const DIAS_SEMANA_FILTRO: ReadonlyArray<DiaSemana | 'todos'> = [
+  'todos',
+  ...DIAS_SEMANA,
+];
+
+export const NOMBRE_DIA_SEMANA: Record<DiaSemana, string> = {
+  lunes: 'Lunes',
+  martes: 'Martes',
+  miercoles: 'Miércoles',
+  jueves: 'Jueves',
+  viernes: 'Viernes',
+  sabado: 'Sábado',
+  domingo: 'Domingo',
+};
+
+export const FRANJAS_HORARIAS_FILTRO: ReadonlyArray<FranjaHoraria | 'todas'> = [
+  'todas',
+  'manana',
+  'tarde',
+  'noche',
+];
+
+export const NOMBRE_FRANJA_HORARIA: Record<FranjaHoraria, string> = {
+  manana: 'Mañana (08:00 - 13:00)',
+  tarde: 'Tarde (13:00 - 19:00)',
+  noche: 'Noche (19:00 - 23:00)',
+};
+
 export const MENSAJE_SIN_EVENTOS_CATEGORIA = 'No hay eventos disponibles en esta categoría actualmente';
 export const MENSAJE_SIN_EVENTOS_NIVEL =
   'No hay actividades disponibles para este nivel de exigencia actualmente. Te sugerimos restablecer los filtros.';
@@ -59,6 +97,30 @@ export function alternarFiltroDeporte(actual: Deporte | 'todos', seleccionado: D
 export function alternarFiltroNivel(actual: Nivel | 'todos', seleccionado: Nivel | 'todos'): Nivel | 'todos' {
   if (seleccionado === 'todos') return 'todos';
   return actual === seleccionado ? 'todos' : seleccionado;
+}
+
+/**
+ * alternarFiltroDia permite seleccionar uno o varios días de la semana (p. ej. Sábado y Domingo)
+ * o desmarcar un día activo al volver a pulsarlo. Pulsar 'todos' limpia la selección (HU-06 / G3P-93).
+ */
+export function alternarFiltroDia(actual: ReadonlyArray<DiaSemana>, seleccionado: DiaSemana | 'todos'): DiaSemana[] {
+  if (seleccionado === 'todos') return [];
+  const siguiente = actual.includes(seleccionado)
+    ? actual.filter((dia) => dia !== seleccionado)
+    : [...actual, seleccionado];
+  return DIAS_SEMANA.filter((dia) => siguiente.includes(dia));
+}
+
+/**
+ * alternarFiltroFranja permite seleccionar una franja horaria (mañana/tarde/noche) o desmarcar
+ * la franja activa al volver a pulsarla, regresando a 'todas' (HU-06 / G3P-93).
+ */
+export function alternarFiltroFranja(
+  actual: FranjaHoraria | 'todas',
+  seleccionado: FranjaHoraria | 'todas',
+): FranjaHoraria | 'todas' {
+  if (seleccionado === 'todas') return 'todas';
+  return actual === seleccionado ? 'todas' : seleccionado;
 }
 
 /**

@@ -1,15 +1,21 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, actualizarEvento, buscarEventosPorUbicacion, cancelarEvento, cancelarInscripcion, cargarEventos, cargarInscripcionesUsuario, reservarPlaza } from "./api";
-import type { BusquedaUbicacion, Deporte, Evento, EventoConDistancia, Nivel, ReservaUsuario } from "./tipos";
+import type { BusquedaUbicacion, Deporte, DiaSemana, Evento, EventoConDistancia, FranjaHoraria, Nivel, ReservaUsuario } from "./tipos";
 import {
   DEPORTES_FILTRO,
+  DIAS_SEMANA_FILTRO,
+  FRANJAS_HORARIAS_FILTRO,
   MENSAJE_SIN_EVENTOS_CATEGORIA,
   MENSAJE_SIN_EVENTOS_NIVEL,
   NIVELES_FILTRO,
   NOMBRE_DEPORTE,
+  NOMBRE_DIA_SEMANA,
+  NOMBRE_FRANJA_HORARIA,
   NOMBRE_NIVEL,
   RADIO_POR_DEFECTO_KM,
   alternarFiltroDeporte,
+  alternarFiltroDia,
+  alternarFiltroFranja,
   alternarFiltroNivel,
   filtrarEventosCatalogo,
   textoBusquedaActiva,
@@ -60,6 +66,8 @@ function App() {
   const [consulta, setConsulta] = useState("");
   const [deporteActivo, setDeporteActivo] = useState<Deporte | "todos">("todos");
   const [nivelActivo, setNivelActivo] = useState<Nivel | "todos">("todos");
+  const [diasActivos, setDiasActivos] = useState<DiaSemana[]>([]);
+  const [franjaActiva, setFranjaActiva] = useState<FranjaHoraria | "todas">("todas");
   const [eventoSeleccionado, setEventoSeleccionado] = useState<Evento | null>(null);
   const [creandoEvento, setCreandoEvento] = useState(false);
   const [editandoId, setEditandoId] = useState<string | null>(null);
@@ -536,6 +544,43 @@ function App() {
                       onClick={() => setNivelActivo((actual) => alternarFiltroNivel(actual, nivel))}
                     >
                       {nivel === "todos" ? "Todos los niveles" : NOMBRE_NIVEL[nivel]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="filtros-grupo">
+                <span className="filtros-grupo__etiqueta">Días de la semana:</span>
+                <div className="filtros-dias" role="group" aria-label="Filtrar por días de la semana">
+                  {DIAS_SEMANA_FILTRO.map((dia) => {
+                    const activo = dia === "todos" ? diasActivos.length === 0 : diasActivos.includes(dia);
+                    return (
+                      <button
+                        key={dia}
+                        className={activo ? "filtro filtro--activo" : "filtro"}
+                        type="button"
+                        aria-pressed={activo}
+                        onClick={() => setDiasActivos((actual) => alternarFiltroDia(actual, dia))}
+                      >
+                        {dia === "todos" ? "Todos los días" : NOMBRE_DIA_SEMANA[dia]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="filtros-grupo">
+                <span className="filtros-grupo__etiqueta">Franja horaria:</span>
+                <div className="filtros-franja" role="group" aria-label="Filtrar por franja horaria">
+                  {FRANJAS_HORARIAS_FILTRO.map((franja) => (
+                    <button
+                      key={franja}
+                      className={franjaActiva === franja ? "filtro filtro--activo" : "filtro"}
+                      type="button"
+                      aria-pressed={franjaActiva === franja}
+                      onClick={() => setFranjaActiva((actual) => alternarFiltroFranja(actual, franja))}
+                    >
+                      {franja === "todas" ? "Todas las franjas" : NOMBRE_FRANJA_HORARIA[franja]}
                     </button>
                   ))}
                 </div>
