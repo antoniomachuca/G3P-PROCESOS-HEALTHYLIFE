@@ -136,6 +136,12 @@ HU-05 (G3P-77): el catálogo web tiene un buscador con **Municipio o código pos
 
 HU-05 (G3P-78): el buscador valida antes de llamar a la API (ubicación vacía, radio 0, negativo, no numérico o mayor de 100 km) y muestra el motivo en un aviso. Un municipio desconocido muestra el mensaje de la API. Si no hay actividades dentro del radio, la lista explica que no hay resultados y ofrece **Quitar búsqueda**. `contracts/eventos.ejemplo.json` recoge el ejemplo de petición, respuesta y errores (`ejemploBusquedaUbicacion`).
 
+HU-06 (G3P-17 / G3P-93, G3P-94 y G3P-95): el catálogo web y `GET /api/v1/events` admiten filtrado combinable por días específicos de la semana (`?dias=sabado,domingo`, valores `lunes`..`domingo`) y franja horaria (`?franja=manana|tarde|noche`, en hora local de Madrid: **Mañana (08:00 - 13:00)**, **Tarde (13:00 - 19:00)** y **Noche (19:00 - 23:00)**). Se combina con deporte, nivel, búsqueda por texto y búsqueda por ubicación; valores no válidos en la API responden `400`.
+
+```bash
+curl "http://127.0.0.1:3001/api/v1/events?dias=sabado,domingo&franja=manana"
+```
+
 HU-18 (G3P-84 y G3P-85): al arrancar con `npm start`, la API revisa cada 60 s (y una vez al arrancar) qué reservas `confirmada` de eventos `abierta` empiezan dentro de 24 h o menos, y guarda para cada una un aviso `recordatorio_24h` en la tabla `notificaciones` (migración `003_notificaciones.sql`, identificadores `ntf_`). El aviso lleva el título del evento, la fecha y hora de inicio en hora de Madrid (aunque el contenedor corra en UTC), el punto de encuentro, el lugar y el material, o «No hace falta material específico» si no hay. `UNIQUE (reserva_id, tipo)` impide que dos ciclos o dos procesos generen dos avisos para la misma reserva. No se envían correos ni notificaciones push: el aviso se consulta en la API.
 
 `GET /api/v1/me/notifications` devuelve `{ "notificaciones": [...] }` con los recordatorios del usuario de eventos que aún no han empezado, ordenados por `inicio`; cuando el evento empieza, el aviso deja de salir. El usuario llega en la cabecera `X-User-Id` (sin ella responde `400` con `mensaje`). La forma está en `contracts/notificaciones.ejemplo.json`.

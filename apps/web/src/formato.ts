@@ -79,6 +79,8 @@ export type FiltrosCatalogo = {
   consulta?: string;
   campus?: string;
   nivel?: Nivel | 'todos';
+  dias?: ReadonlyArray<DiaSemana>;
+  franja?: FranjaHoraria | 'todas';
 };
 
 /**
@@ -123,15 +125,61 @@ export function alternarFiltroFranja(
   return actual === seleccionado ? 'todas' : seleccionado;
 }
 
+const MAPA_DIA_SEMANA: Record<string, DiaSemana> = {
+  Mon: 'lunes',
+  Tue: 'martes',
+  Wed: 'miercoles',
+  Thu: 'jueves',
+  Fri: 'viernes',
+  Sat: 'sabado',
+  Sun: 'domingo',
+};
+
+const FORMATO_DIA_HORA_MADRID = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Europe/Madrid',
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
 /**
- * Filtra las actividades por modalidad deportiva respetando de forma combinada
- * otros filtros activos como búsqueda/campus o nivel requerido (HU-03 / G3P-14).
+ * Extrae el día de la semana y los minutos desde medianoche en hora local de Madrid
+ * (Europe/Madrid) a partir de una fecha ISO-8601 con offset (HU-06 / G3P-94).
+ */
+export function obtenerDiaYMinutosEnMadrid(inicioIso: string): { dia: DiaSemana; minutos: number } | null {
+  const fecha = new Date(inicioIso);
+  if (Number.isNaN(fecha.getTime())) return null;
+  const partes = FORMATO_DIA_HORA_MADRID.formatToParts(fecha);
+  const diaCorto = partes.find((parte) => parte.type === 'weekday')?.value ?? '';
+  const dia = MAPA_DIA_SEMANA[diaCorto];
+  const horas = Number(partes.find((parte) => parte.type === 'hour')?.value);
+  const minutos = Number(partes.find((parte) => parte.type === 'minute')?.value);
+  if (!dia || Number.isNaN(horas) || Number.isNaN(minutos)) return null;
+  return { dia, minutos: (horas % 24) * 60 + minutos };
+}
+
+/**
+ * Comprueba si una hora (en minutos desde medianoche, hora de Madrid) cae dentro
+ * de la franja horaria solicitada: Mañana [08:00, 13:00), Tarde [13:00, 19:00), Noche [19:00, 23:00].
+ */
+export function coincideConFranja(minutos: number, franja: FranjaHoraria): boolean {
+  if (franja === 'manana') return minutos >= 8 * 60 && minutos < 13 * 60;
+  if (franja === 'tarde') return minutos >= 13 * 60 && minutos < 19 * 60;
+  return minutos >= 19 * 60 && minutos <= 23 * 60;
+}
+
+/**
+ * Filtra las actividades de forma combinada por deporte, nivel, campus, búsqueda textual,
+ * días específicos de la semana y franja horaria (HU-03, HU-04 y HU-06 / G3P-94).
  */
 export function filtrarEventosCatalogo<T extends Evento>(eventos: T[], filtros: FiltrosCatalogo = {}): T[] {
   const deporte = filtros.deporte ?? 'todos';
   const consulta = (filtros.consulta ?? '').toLowerCase().trim();
   const campus = (filtros.campus ?? '').toLowerCase().trim();
   const nivel = filtros.nivel ?? 'todos';
+  const dias = filtros.dias ?? [];
+  const franja = filtros.franja ?? 'todas';
 
   return eventos.filter((evento) => {
     if (deporte !== 'todos' && evento.deporte !== deporte) {
@@ -142,6 +190,18 @@ export function filtrarEventosCatalogo<T extends Evento>(eventos: T[], filtros: 
     }
     if (campus && campus !== 'todos' && evento.lugar.municipio.toLowerCase() !== campus) {
       return false;
+    }
+    if (dias.length > 0 || franja !== 'todas') {
+      const marcaTemporal = obtenerDiaYMinutosEnMadrid(evento.inicio);
+      if (!marcaTemporal) {
+        return false;
+      }
+      if (dias.length > 0 && !dias.includes(marcaTemporal.dia)) {
+        return false;
+      }
+      if (franja !== 'todas' && !coincideConFranja(marcaTemporal.minutos, franja)) {
+        return false;
+      }
     }
     if (consulta) {
       const texto = `${evento.titulo} ${evento.lugar.nombre} ${evento.lugar.municipio} ${evento.deporte} ${NOMBRE_DEPORTE[evento.deporte]}`.toLowerCase();

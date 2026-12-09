@@ -103,6 +103,8 @@ export function CatalogoEventos({
           deporte: deporteActivo,
           campus: campusActivo,
           nivel: nivelActivo,
+          dias: diasActivos,
+          franja: franjaActiva,
           consulta: consultaActiva,
         })
       : [];

@@ -265,6 +265,8 @@ function App() {
   const eventosFiltrados = filtrarEventosCatalogo(eventosBase, {
     deporte: deporteActivo,
     nivel: nivelActivo,
+    dias: diasActivos,
+    franja: franjaActiva,
     consulta,
   });
   const plazasTotales = eventos.reduce((suma, evento) => suma + evento.plazasDisponibles, 0);
