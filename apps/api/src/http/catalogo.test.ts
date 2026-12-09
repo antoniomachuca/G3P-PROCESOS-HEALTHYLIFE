@@ -108,3 +108,42 @@ test("HU-04 / G3P-15: GET /api/v1/events?nivel= filtra por nivel físico y recha
     assert.equal(resInvalido.status, 400);
   });
 });
+
+test("HU-06 / G3P-17: GET /api/v1/events?dias=&franja= filtra combinablemente y rechaza valores no válidos", async () => {
+  const store = {
+    listarEventos: (): Evento[] => [
+      { ...evento("evt_domingo_manana", "2026-10-18T10:00:00+02:00", "2026-10-18T11:30:00+02:00"), deporte: "padel" },
+      { ...evento("evt_sabado_manana", "2026-10-24T09:00:00+02:00", "2026-10-24T10:30:00+02:00"), deporte: "ciclismo" },
+      { ...evento("evt_domingo_tarde", "2026-10-25T18:00:00+02:00", "2026-10-25T19:30:00+02:00"), deporte: "padel" },
+      { ...evento("evt_lunes_manana", "2026-10-19T09:00:00+02:00", "2026-10-19T10:00:00+02:00"), deporte: "running" },
+    ],
+  };
+  await conServidor(store, async (base) => {
+    const resFindeManana = await fetch(`${base}/api/v1/events?dias=sabado,domingo&franja=manana`);
+    assert.equal(resFindeManana.status, 200);
+    const cuerpoFinde = (await resFindeManana.json()) as { eventos: Evento[] };
+    assert.deepEqual(
+      cuerpoFinde.eventos.map((e) => e.id),
+      ["evt_domingo_manana", "evt_sabado_manana"],
+    );
+
+    const resCombinado = await fetch(`${base}/api/v1/events?deporte=padel&dias=sabado,domingo&franja=manana`);
+    assert.equal(resCombinado.status, 200);
+    const cuerpoCombinado = (await resCombinado.json()) as { eventos: Evento[] };
+    assert.deepEqual(
+      cuerpoCombinado.eventos.map((e) => e.id),
+      ["evt_domingo_manana"],
+    );
+
+    const resVacio = await fetch(`${base}/api/v1/events?dias=sabado,domingo&franja=noche`);
+    assert.equal(resVacio.status, 200);
+    const cuerpoVacio = (await resVacio.json()) as { eventos: Evento[] };
+    assert.deepEqual(cuerpoVacio.eventos, []);
+
+    const resDiaInvalido = await fetch(`${base}/api/v1/events?dias=osvaldo`);
+    assert.equal(resDiaInvalido.status, 400);
+
+    const resFranjaInvalida = await fetch(`${base}/api/v1/events?franja=madrugada`);
+    assert.equal(resFranjaInvalida.status, 400);
+  });
+});

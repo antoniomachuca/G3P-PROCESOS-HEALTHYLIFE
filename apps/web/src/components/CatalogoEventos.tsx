@@ -2,16 +2,23 @@ import { useCallback, useEffect, useState } from 'react';
 import { cargarEventos } from '../api';
 import {
   DEPORTES_FILTRO,
+  DIAS_SEMANA_FILTRO,
+  FRANJAS_HORARIAS_FILTRO,
   MENSAJE_SIN_EVENTOS_CATEGORIA,
+  MENSAJE_SIN_EVENTOS_HORARIO,
   MENSAJE_SIN_EVENTOS_NIVEL,
   NIVELES_FILTRO,
   NOMBRE_DEPORTE,
+  NOMBRE_DIA_SEMANA,
+  NOMBRE_FRANJA_HORARIA,
   NOMBRE_NIVEL,
   alternarFiltroDeporte,
+  alternarFiltroDia,
+  alternarFiltroFranja,
   alternarFiltroNivel,
   filtrarEventosCatalogo,
 } from '../formato';
-import type { Deporte, Evento, Nivel } from '../tipos';
+import type { Deporte, DiaSemana, Evento, FranjaHoraria, Nivel } from '../tipos';
 import { TarjetaEvento } from './TarjetaEvento';
 
 type Estado =
@@ -23,28 +30,38 @@ export type CatalogoEventosProps = {
   eventosIniciales?: Evento[];
   deporteInicial?: Deporte | 'todos';
   nivelInicial?: Nivel | 'todos';
+  diasIniciales?: DiaSemana[];
+  franjaInicial?: FranjaHoraria | 'todas';
   campusActivo?: string;
   nivelActivo?: Nivel | 'todos';
   consultaActiva?: string;
   onCambioDeporte?: (deporte: Deporte | 'todos') => void;
   onCambioNivel?: (nivel: Nivel | 'todos') => void;
+  onCambioDias?: (dias: DiaSemana[]) => void;
+  onCambioFranja?: (franja: FranjaHoraria | 'todas') => void;
 };
 
 export function CatalogoEventos({
   eventosIniciales,
   deporteInicial = 'todos',
   nivelInicial = 'todos',
+  diasIniciales = [],
+  franjaInicial = 'todas',
   campusActivo,
   nivelActivo: nivelActivoProp,
   consultaActiva = '',
   onCambioDeporte,
   onCambioNivel,
+  onCambioDias,
+  onCambioFranja,
 }: CatalogoEventosProps = {}) {
   const [estado, setEstado] = useState<Estado>(
     eventosIniciales ? { tipo: 'listo', eventos: eventosIniciales } : { tipo: 'cargando' },
   );
   const [deporteActivo, setDeporteActivo] = useState<Deporte | 'todos'>(deporteInicial);
   const [nivelEstado, setNivelEstado] = useState<Nivel | 'todos'>(nivelActivoProp ?? nivelInicial);
+  const [diasActivos, setDiasActivos] = useState<DiaSemana[]>(diasIniciales);
+  const [franjaActiva, setFranjaActiva] = useState<FranjaHoraria | 'todas'>(franjaInicial);
   const nivelActivo = nivelActivoProp !== undefined ? nivelActivoProp : nivelEstado;
 
   const cargar = useCallback(() => {
@@ -69,12 +86,26 @@ export function CatalogoEventos({
     onCambioNivel?.(siguiente);
   };
 
+  const seleccionarDia = (dia: DiaSemana | 'todos') => {
+    const siguiente = alternarFiltroDia(diasActivos, dia);
+    setDiasActivos(siguiente);
+    onCambioDias?.(siguiente);
+  };
+
+  const seleccionarFranja = (franja: FranjaHoraria | 'todas') => {
+    const siguiente = alternarFiltroFranja(franjaActiva, franja);
+    setFranjaActiva(siguiente);
+    onCambioFranja?.(siguiente);
+  };
+
   const eventosFiltrados =
     estado.tipo === 'listo'
       ? filtrarEventosCatalogo(estado.eventos, {
           deporte: deporteActivo,
           campus: campusActivo,
           nivel: nivelActivo,
+          dias: diasActivos,
+          franja: franjaActiva,
           consulta: consultaActiva,
         })
       : [];
@@ -137,6 +168,46 @@ export function CatalogoEventos({
             })}
           </div>
         </div>
+
+        <div className="filtros-grupo">
+          <span className="filtros-grupo__etiqueta">Días de la semana:</span>
+          <div className="filtros-dias" role="group" aria-label="Filtrar por días de la semana">
+            {DIAS_SEMANA_FILTRO.map((dia) => {
+              const activo = dia === 'todos' ? diasActivos.length === 0 : diasActivos.includes(dia);
+              return (
+                <button
+                  key={dia}
+                  type="button"
+                  className={activo ? 'filtro filtro--activo' : 'filtro'}
+                  aria-pressed={activo}
+                  onClick={() => seleccionarDia(dia)}
+                >
+                  {dia === 'todos' ? 'Todos los días' : NOMBRE_DIA_SEMANA[dia]}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="filtros-grupo">
+          <span className="filtros-grupo__etiqueta">Franja horaria:</span>
+          <div className="filtros-franja" role="group" aria-label="Filtrar por franja horaria">
+            {FRANJAS_HORARIAS_FILTRO.map((franja) => {
+              const activo = franjaActiva === franja;
+              return (
+                <button
+                  key={franja}
+                  type="button"
+                  className={activo ? 'filtro filtro--activo' : 'filtro'}
+                  aria-pressed={activo}
+                  onClick={() => seleccionarFranja(franja)}
+                >
+                  {franja === 'todas' ? 'Todas las franjas' : NOMBRE_FRANJA_HORARIA[franja]}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       {estado.tipo === 'cargando' && (
@@ -157,11 +228,31 @@ export function CatalogoEventos({
       {estado.tipo === 'listo' && total === 0 && (
         <div className="mensaje estado-pagina" role="status">
           <p>
-            {nivelActivo !== 'todos'
-              ? MENSAJE_SIN_EVENTOS_NIVEL
-              : MENSAJE_SIN_EVENTOS_CATEGORIA}
+            {diasActivos.length > 0 || franjaActiva !== 'todas'
+              ? MENSAJE_SIN_EVENTOS_HORARIO
+              : nivelActivo !== 'todos'
+                ? MENSAJE_SIN_EVENTOS_NIVEL
+                : MENSAJE_SIN_EVENTOS_CATEGORIA}
           </p>
           <div className="acciones-estado-vacio">
+            {diasActivos.length > 0 && (
+              <button
+                type="button"
+                className="boton boton--secundario boton--auto"
+                onClick={() => seleccionarDia('todos')}
+              >
+                Ver todos los días
+              </button>
+            )}
+            {franjaActiva !== 'todas' && (
+              <button
+                type="button"
+                className="boton boton--secundario boton--auto"
+                onClick={() => seleccionarFranja('todas')}
+              >
+                Ver todas las franjas
+              </button>
+            )}
             {nivelActivo !== 'todos' && (
               <button
                 type="button"
@@ -180,13 +271,15 @@ export function CatalogoEventos({
                 Ver todos los deportes
               </button>
             )}
-            {(nivelActivo !== 'todos' || deporteActivo !== 'todos') && (
+            {(nivelActivo !== 'todos' || deporteActivo !== 'todos' || diasActivos.length > 0 || franjaActiva !== 'todas') && (
               <button
                 type="button"
                 className="boton boton--primario boton--auto"
                 onClick={() => {
                   seleccionarNivel('todos');
                   seleccionarDeporte('todos');
+                  seleccionarDia('todos');
+                  seleccionarFranja('todas');
                 }}
               >
                 Restablecer todos los filtros

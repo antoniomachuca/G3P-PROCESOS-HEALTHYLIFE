@@ -1,5 +1,13 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { esDeporteValido, esNivelValido, eventosActivos, eventosEnRadio, filtrarCatalogo } from "../domain/catalogo.ts";
+import {
+  esDeporteValido,
+  esFranjaHorariaValida,
+  esNivelValido,
+  eventosActivos,
+  eventosEnRadio,
+  filtrarCatalogo,
+  leerDiasConsulta,
+} from "../domain/catalogo.ts";
 import type { Evento } from "../domain/modelo.ts";
 import { leerBusquedaUbicacion } from "./busqueda-ubicacion.ts";
 
@@ -7,7 +15,7 @@ export type LectorEventos = { listarEventos(): Evento[] };
 
 const ORIGEN_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/;
 
-/** GET /api/v1/events → { eventos: [...] } solo con el catálogo activo (admite ?deporte=, ?nivel=, ?campus=, ?ubicacion= y ?radioKm=). */
+/** GET /api/v1/events → { eventos: [...] } solo con el catálogo activo (admite ?deporte=, ?nivel=, ?campus=, ?dias=, ?franja=, ?ubicacion= y ?radioKm=). */
 export function manejarCatalogo(
   store: LectorEventos,
   req: IncomingMessage,
@@ -45,6 +53,18 @@ export function manejarCatalogo(
 
   const campus = url.searchParams.get("campus")?.trim() ?? "";
 
+  const diasParseados = leerDiasConsulta(url.searchParams);
+  if (!diasParseados.ok) {
+    responder(res, 400, { mensaje: diasParseados.mensaje });
+    return;
+  }
+
+  const franja = url.searchParams.get("franja")?.trim().toLowerCase() ?? "";
+  if (franja && franja !== "todas" && !esFranjaHorariaValida(franja)) {
+    responder(res, 400, { mensaje: "Franja horaria no válida" });
+    return;
+  }
+
   const busqueda = leerBusquedaUbicacion(url.searchParams);
   if (busqueda.tipo === "error") {
     responder(res, 400, busqueda.cuerpo);
@@ -53,7 +73,13 @@ export function manejarCatalogo(
 
   try {
     const activos = eventosActivos(store.listarEventos(), ahora);
-    const filtrados = filtrarCatalogo(activos, { deporte, nivel, campus });
+    const filtrados = filtrarCatalogo(activos, {
+      deporte,
+      nivel,
+      campus,
+      dias: diasParseados.dias,
+      franja,
+    });
     if (busqueda.tipo === "ok") {
       const eventos = eventosEnRadio(filtrados, busqueda.ubicacion, busqueda.radioKm);
       responder(res, 200, { eventos, busqueda: { ubicacion: busqueda.ubicacion, radioKm: busqueda.radioKm } });

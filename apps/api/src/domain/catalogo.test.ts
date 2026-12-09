@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { actividadesHistoricas, esDeporteValido, esNivelValido, eventosActivos, filtrarCatalogo } from "./catalogo.ts";
+import {
+  actividadesHistoricas,
+  esDeporteValido,
+  esDiaSemanaValido,
+  esFranjaHorariaValida,
+  esNivelValido,
+  eventosActivos,
+  filtrarCatalogo,
+  obtenerDiaYMinutosEnMadrid,
+  perteneceAFranja,
+} from "./catalogo.ts";
 import { DEPORTES, NIVELES, type CatalogoEventos, type Evento } from "./modelo.ts";
 
 const semilla = JSON.parse(
@@ -124,4 +134,65 @@ test("HU-04 / G3P-15: esNivelValido reconoce los 3 niveles oficiales de AGENTS.m
   }
   assert.equal(esNivelValido("experto"), false);
   assert.equal(esNivelValido("principiante"), false);
+});
+
+test("HU-06 / G3P-17: filtrarCatalogo filtra por Sábado y Domingo en franja Mañana (08:00 - 13:00)", () => {
+  const activos = eventosActivos(semilla.eventos, ahora);
+  const findeManana = filtrarCatalogo(activos, {
+    dias: ["sabado", "domingo"],
+    franja: "manana",
+  });
+  assert.deepEqual(
+    findeManana.map((e) => e.id),
+    ["evt_001", "evt_006"],
+  );
+});
+
+test("HU-06 / G3P-17: filtrarCatalogo combina días y franja con deporte, nivel y campus", () => {
+  const activos = eventosActivos(semilla.eventos, ahora);
+  const combinado = filtrarCatalogo(activos, {
+    deporte: "padel",
+    nivel: "iniciacion",
+    campus: "Alcorcón",
+    dias: ["sabado", "domingo"],
+    franja: "manana",
+  });
+  assert.deepEqual(
+    combinado.map((e) => e.id),
+    ["evt_001"],
+  );
+
+  const sinCoincidencias = filtrarCatalogo(activos, {
+    dias: ["sabado", "domingo"],
+    franja: "noche",
+  });
+  assert.deepEqual(sinCoincidencias, []);
+});
+
+test("HU-06 / G3P-17: valida días, franjas, límites horarios y conversión UTC a Europe/Madrid", () => {
+  for (const d of ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"]) {
+    assert.equal(esDiaSemanaValido(d), true);
+  }
+  assert.equal(esDiaSemanaValido("finde"), false);
+
+  for (const f of ["manana", "tarde", "noche"]) {
+    assert.equal(esFranjaHorariaValida(f), true);
+  }
+  assert.equal(esFranjaHorariaValida("madrugada"), false);
+
+  assert.equal(perteneceAFranja(7 * 60 + 59, "manana"), false);
+  assert.equal(perteneceAFranja(8 * 60, "manana"), true);
+  assert.equal(perteneceAFranja(12 * 60 + 59, "manana"), true);
+  assert.equal(perteneceAFranja(13 * 60, "manana"), false);
+  assert.equal(perteneceAFranja(13 * 60, "tarde"), true);
+  assert.equal(perteneceAFranja(18 * 60 + 59, "tarde"), true);
+  assert.equal(perteneceAFranja(19 * 60, "tarde"), false);
+  assert.equal(perteneceAFranja(19 * 60, "noche"), true);
+  assert.equal(perteneceAFranja(23 * 60, "noche"), true);
+  assert.equal(perteneceAFranja(23 * 60 + 1, "noche"), false);
+
+  assert.deepEqual(obtenerDiaYMinutosEnMadrid("2026-10-18T08:00:00Z"), {
+    dia: "domingo",
+    minutos: 10 * 60,
+  });
 });

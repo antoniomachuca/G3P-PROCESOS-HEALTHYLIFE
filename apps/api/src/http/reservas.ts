@@ -8,10 +8,12 @@ import {
   actividadesHistoricas,
   actividadesProximas,
   esDeporteValido,
+  esFranjaHorariaValida,
   esNivelValido,
   eventosActivos,
   eventosEnRadio,
   filtrarCatalogo,
+  leerDiasConsulta,
 } from "../domain/catalogo.ts";
 import { leerBusquedaUbicacion } from "./busqueda-ubicacion.ts";
 import { manejarEventosUsuario } from "./eventos-usuario.ts";
@@ -67,13 +69,29 @@ export function manejarReservas(
       return;
     }
     const campus = url.searchParams.get("campus")?.trim() ?? "";
+    const diasParseados = leerDiasConsulta(url.searchParams);
+    if (!diasParseados.ok) {
+      responder(res, 400, { mensaje: diasParseados.mensaje });
+      return;
+    }
+    const franja = url.searchParams.get("franja")?.trim().toLowerCase() ?? "";
+    if (franja && franja !== "todas" && !esFranjaHorariaValida(franja)) {
+      responder(res, 400, { mensaje: "Franja horaria no válida" });
+      return;
+    }
     const busqueda = leerBusquedaUbicacion(url.searchParams);
     if (busqueda.tipo === "error") {
       responder(res, 400, busqueda.cuerpo);
       return;
     }
     const activos = eventosActivos(store.listarEventos(), ahora);
-    const filtrados = filtrarCatalogo(activos, { deporte, nivel, campus });
+    const filtrados = filtrarCatalogo(activos, {
+      deporte,
+      nivel,
+      campus,
+      dias: diasParseados.dias,
+      franja,
+    });
     if (busqueda.tipo === "ok") {
       const eventos = eventosEnRadio(filtrados, busqueda.ubicacion, busqueda.radioKm);
       responder(res, 200, { eventos, busqueda: { ubicacion: busqueda.ubicacion, radioKm: busqueda.radioKm } });
