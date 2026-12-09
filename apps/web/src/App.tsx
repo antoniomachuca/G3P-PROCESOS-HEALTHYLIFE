@@ -37,6 +37,7 @@ import { FormularioEdicionEvento } from "./components/FormularioEdicionEvento";
 import { PanelAccionesEvento } from "./components/PanelAccionesEvento";
 import { PanelHistorico } from "./components/PanelHistorico";
 import { PanelMisActividades } from "./components/PanelMisActividades";
+import { PanelPaseLista } from "./components/PanelPaseLista";
 import { BotonAvisos, PanelNotificaciones, useNotificaciones } from "./components/PanelNotificaciones";
 
 
@@ -439,6 +440,14 @@ function App() {
             </PanelAccionesEvento>
 
           </div>
+          {!viendoHistorico && eventoSeleccionado.organizadorId === USUARIO_DEMO && (
+            <PanelPaseLista
+              eventoId={eventoSeleccionado.id}
+              inicio={eventoSeleccionado.inicio}
+              fin={eventoSeleccionado.fin}
+              usuarioId={USUARIO_DEMO}
+            />
+          )}
         </main>
       ) : viendoAvisos ? (
         <PanelNotificaciones

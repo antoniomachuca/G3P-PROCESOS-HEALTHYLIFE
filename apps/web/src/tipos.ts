@@ -3,6 +3,7 @@ export type Nivel = "iniciacion" | "intermedio" | "competicion";
 export type DiaSemana = "lunes" | "martes" | "miercoles" | "jueves" | "viernes" | "sabado" | "domingo";
 export type FranjaHoraria = "manana" | "tarde" | "noche";
 export type EstadoReserva = "confirmada" | "en_espera";
+export type EstadoAsistencia = "confirmada" | "asistida" | "no_presentado";
 
 export type Lugar = {
   nombre: string;
@@ -48,6 +49,13 @@ export type ResultadoReserva = {
 export type ReservaUsuario = {
   estado: EstadoReserva;
   turno?: number | null;
+};
+
+export type ParticipantePaseLista = {
+  reservaId: string;
+  usuarioId: string;
+  estado: EstadoAsistencia;
+  asistidaEn: string | null;
 };
 
 
