@@ -1,5 +1,7 @@
 export type Deporte = "futbol" | "running" | "padel" | "natacion" | "yoga" | "ciclismo";
 export type Nivel = "iniciacion" | "intermedio" | "competicion";
+export type DiaSemana = "lunes" | "martes" | "miercoles" | "jueves" | "viernes" | "sabado" | "domingo";
+export type FranjaHoraria = "manana" | "tarde" | "noche";
 export type EstadoReserva = "confirmada" | "en_espera";
 
 export type Lugar = {

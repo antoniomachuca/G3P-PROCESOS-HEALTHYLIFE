@@ -8,10 +8,12 @@ import {
   actividadesHistoricas,
   actividadesProximas,
   esDeporteValido,
+  esFranjaHorariaValida,
   esNivelValido,
   eventosActivos,
   eventosEnRadio,
   filtrarCatalogo,
+  leerDiasConsulta,
 } from "../domain/catalogo.ts";
 import { leerBusquedaUbicacion } from "./busqueda-ubicacion.ts";
 import { eventoDeRutaCalendario, manejarCalendario } from "./calendario.ts";
@@ -74,13 +76,29 @@ export function manejarReservas(
       return;
     }
     const campus = url.searchParams.get("campus")?.trim() ?? "";
+    const diasParseados = leerDiasConsulta(url.searchParams);
+    if (!diasParseados.ok) {
+      responder(res, 400, { mensaje: diasParseados.mensaje });
+      return;
+    }
+    const franja = url.searchParams.get("franja")?.trim().toLowerCase() ?? "";
+    if (franja && franja !== "todas" && !esFranjaHorariaValida(franja)) {
+      responder(res, 400, { mensaje: "Franja horaria no válida" });
+      return;
+    }
     const busqueda = leerBusquedaUbicacion(url.searchParams);
     if (busqueda.tipo === "error") {
       responder(res, 400, busqueda.cuerpo);
       return;
     }
     const activos = eventosActivos(store.listarEventos(), ahora);
-    const filtrados = filtrarCatalogo(activos, { deporte, nivel, campus });
+    const filtrados = filtrarCatalogo(activos, {
+      deporte,
+      nivel,
+      campus,
+      dias: diasParseados.dias,
+      franja,
+    });
     if (busqueda.tipo === "ok") {
       const eventos = eventosEnRadio(filtrados, busqueda.ubicacion, busqueda.radioKm);
       responder(res, 200, { eventos, busqueda: { ubicacion: busqueda.ubicacion, radioKm: busqueda.radioKm } });
@@ -371,10 +389,18 @@ function manejarErrorReserva(res: ServerResponse, error: unknown, fallbackMensaj
   if (error instanceof ErrorDeReserva) {
     let status = 400;
     if (error.codigo === "no_encontrado") status = 404;
-    else if (error.codigo === "duplicada" || error.codigo === "ya_cancelada") status = 409;
-    else if (error.codigo === "evento_iniciado" || error.codigo === "inscripcion_cerrada") status = 400;
-    else if (error.codigo === "usuario_invalido") status = 400;
-    responder(res, status, { mensaje: error.message });
+    else if (error.codigo === "duplicada" || error.codigo === "ya_cancelada" || error.codigo === "solapamiento_horario") {
+      status = 409;
+    } else if (error.codigo === "evento_iniciado" || error.codigo === "inscripcion_cerrada") {
+      status = 400;
+    } else if (error.codigo === "usuario_invalido") {
+      status = 400;
+    }
+    const cuerpo =
+      error.codigo === "solapamiento_horario"
+        ? { codigo: error.codigo, mensaje: error.message }
+        : { mensaje: error.message };
+    responder(res, status, cuerpo);
     return;
   }
   responder(res, 500, { mensaje: fallbackMensaje });

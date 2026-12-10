@@ -29,6 +29,8 @@ export interface EventStore {
   cancelarReserva(eventoId: string, usuarioId: string, ahora?: Date): ResultadoCancelacion;
   cancelarReservaPorId?(reservaId: string, usuarioId?: string, ahora?: Date): ResultadoCancelacion;
   listarEventosPorUsuario(usuarioId: string): Evento[];
+  /** HU-16 / G3P-105: devuelve el evento confirmado del usuario cuyo horario se solapa con el evento indicado, si existe. */
+  buscarSolapamientoConfirmado?(eventoId: string, usuarioId: string): Evento | undefined;
   listarReservasPorUsuario(usuarioId: string): Reserva[];
   /** Aplica cambios validados en una transacción y devuelve el evento actualizado. Solo el organizador puede hacerlo. */
   actualizarEvento(id: string, cuerpo: unknown, usuarioId: string, ahora?: Date): Evento;

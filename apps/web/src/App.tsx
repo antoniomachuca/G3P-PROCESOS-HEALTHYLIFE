@@ -1,15 +1,22 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, actualizarEvento, buscarEventosPorUbicacion, cancelarEvento, cancelarInscripcion, cargarEventos, cargarInscripcionesUsuario, reservarPlaza } from "./api";
-import type { BusquedaUbicacion, Deporte, Evento, EventoConDistancia, Nivel, ReservaUsuario } from "./tipos";
+import type { BusquedaUbicacion, Deporte, DiaSemana, Evento, EventoConDistancia, FranjaHoraria, Nivel, ReservaUsuario } from "./tipos";
 import {
   DEPORTES_FILTRO,
+  DIAS_SEMANA_FILTRO,
+  FRANJAS_HORARIAS_FILTRO,
   MENSAJE_SIN_EVENTOS_CATEGORIA,
+  MENSAJE_SIN_EVENTOS_HORARIO,
   MENSAJE_SIN_EVENTOS_NIVEL,
   NIVELES_FILTRO,
   NOMBRE_DEPORTE,
+  NOMBRE_DIA_SEMANA,
+  NOMBRE_FRANJA_HORARIA,
   NOMBRE_NIVEL,
   RADIO_POR_DEFECTO_KM,
   alternarFiltroDeporte,
+  alternarFiltroDia,
+  alternarFiltroFranja,
   alternarFiltroNivel,
   filtrarEventosCatalogo,
   textoBusquedaActiva,
@@ -20,6 +27,8 @@ import {
 import { FormularioEvento } from "./FormularioEvento";
 import { BotonCancelarEvento } from "./components/BotonCancelarEvento";
 import { inscripcionCerrada } from "./cancelacion";
+import { esErrorDeSolapamiento, mensajeErrorReserva } from "./solapamiento";
+import { AvisoSolapamiento } from "./components/AvisoSolapamiento";
 import { BotonCancelarInscripcion } from "./components/BotonCancelarInscripcion";
 import { BotonExportarCalendario } from "./components/BotonExportarCalendario";
 import { puedeExportarCalendario } from "./calendario";
@@ -60,6 +69,8 @@ function App() {
   const [consulta, setConsulta] = useState("");
   const [deporteActivo, setDeporteActivo] = useState<Deporte | "todos">("todos");
   const [nivelActivo, setNivelActivo] = useState<Nivel | "todos">("todos");
+  const [diasActivos, setDiasActivos] = useState<DiaSemana[]>([]);
+  const [franjaActiva, setFranjaActiva] = useState<FranjaHoraria | "todas">("todas");
   const [eventoSeleccionado, setEventoSeleccionado] = useState<Evento | null>(null);
   const [creandoEvento, setCreandoEvento] = useState(false);
   const [editandoId, setEditandoId] = useState<string | null>(null);
@@ -71,6 +82,7 @@ function App() {
   const avisos = useNotificaciones(USUARIO_DEMO);
   const [reservandoId, setReservandoId] = useState("");
   const [reservas, setReservas] = useState<Record<string, ReservaUsuario>>({});
+  const [solapamientoPorEvento, setSolapamientoPorEvento] = useState<Record<string, string>>({});
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [scrollPrevio, setScrollPrevio] = useState(0);
   const [ubicacionTexto, setUbicacionTexto] = useState("");
@@ -143,6 +155,12 @@ function App() {
     if (reservandoId || reservas[evento.id] || inscripcionCerrada(evento.fechaLimiteInscripcion)) return;
     setReservandoId(evento.id);
     setAviso(null);
+    setSolapamientoPorEvento((actuales) => {
+      if (!(evento.id in actuales)) return actuales;
+      const siguientes = { ...actuales };
+      delete siguientes[evento.id];
+      return siguientes;
+    });
 
     try {
       const resultado = await reservarPlaza(evento.id, USUARIO_DEMO);
@@ -170,7 +188,11 @@ function App() {
               : `Reserva registrada como «En Espera» en «${evento.titulo}».`,
       });
     } catch (error) {
-      if (error instanceof ApiError && error.status === 409) {
+      if (esErrorDeSolapamiento(error)) {
+        const texto = mensajeErrorReserva(error);
+        setSolapamientoPorEvento((actuales) => ({ ...actuales, [evento.id]: texto }));
+        setAviso({ tipo: "error", texto });
+      } else if (error instanceof ApiError && error.status === 409) {
         setAviso({
           tipo: "error",
           texto: error.message || "El aforo ha cambiado. Hemos actualizado las plazas disponibles.",
@@ -181,7 +203,7 @@ function App() {
       } else {
         setAviso({
           tipo: "error",
-          texto: error instanceof ApiError ? error.message : "No se ha podido contactar con el servicio de reservas.",
+          texto: mensajeErrorReserva(error),
         });
       }
     } finally {
@@ -198,6 +220,7 @@ function App() {
         delete nuevo[eventoId];
         return nuevo;
       });
+      setSolapamientoPorEvento({});
       setEventos((actuales) =>
         actuales.map((actual) =>
           actual.id === eventoId ? { ...actual, plazasDisponibles: resultado.plazasDisponibles } : actual,
@@ -245,6 +268,8 @@ function App() {
   const eventosFiltrados = filtrarEventosCatalogo(eventosBase, {
     deporte: deporteActivo,
     nivel: nivelActivo,
+    dias: diasActivos,
+    franja: franjaActiva,
     consulta,
   });
   const plazasTotales = eventos.reduce((suma, evento) => suma + evento.plazasDisponibles, 0);
@@ -388,6 +413,7 @@ function App() {
                   reserva={reservas[eventoSeleccionado.id]}
                   onReservar={() => void gestionarReserva(eventoSeleccionado)}
                 />
+                <AvisoSolapamiento mensaje={solapamientoPorEvento[eventoSeleccionado.id]} />
                 {reservas[eventoSeleccionado.id] && (
                   <BotonCancelarInscripcion
                     eventoId={eventoSeleccionado.id}
@@ -530,6 +556,43 @@ function App() {
                   ))}
                 </div>
               </div>
+
+              <div className="filtros-grupo">
+                <span className="filtros-grupo__etiqueta">Días de la semana:</span>
+                <div className="filtros-dias" role="group" aria-label="Filtrar por días de la semana">
+                  {DIAS_SEMANA_FILTRO.map((dia) => {
+                    const activo = dia === "todos" ? diasActivos.length === 0 : diasActivos.includes(dia);
+                    return (
+                      <button
+                        key={dia}
+                        className={activo ? "filtro filtro--activo" : "filtro"}
+                        type="button"
+                        aria-pressed={activo}
+                        onClick={() => setDiasActivos((actual) => alternarFiltroDia(actual, dia))}
+                      >
+                        {dia === "todos" ? "Todos los días" : NOMBRE_DIA_SEMANA[dia]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="filtros-grupo">
+                <span className="filtros-grupo__etiqueta">Franja horaria:</span>
+                <div className="filtros-franja" role="group" aria-label="Filtrar por franja horaria">
+                  {FRANJAS_HORARIAS_FILTRO.map((franja) => (
+                    <button
+                      key={franja}
+                      className={franjaActiva === franja ? "filtro filtro--activo" : "filtro"}
+                      type="button"
+                      aria-pressed={franjaActiva === franja}
+                      onClick={() => setFranjaActiva((actual) => alternarFiltroFranja(actual, franja))}
+                    >
+                      {franja === "todas" ? "Todas las franjas" : NOMBRE_FRANJA_HORARIA[franja]}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           </section>
 
@@ -554,6 +617,7 @@ function App() {
                     evento={evento}
                     reservando={reservandoId === evento.id}
                     reserva={reservas[evento.id]}
+                    avisoSolapamiento={solapamientoPorEvento[evento.id]}
                     onAbrir={() => { setScrollPrevio(window.scrollY); setEventoSeleccionado(evento); }}
                     onReservar={() => void gestionarReserva(evento)}
                     onConfirmarCancelacion={gestionarCancelacion}
@@ -565,15 +629,35 @@ function App() {
                 <p>
                   {busquedaActiva && resultadosUbicacion?.length === 0
                     ? textoSinResultadosUbicacion(busquedaActiva)
-                    : nivelActivo !== "todos"
-                      ? MENSAJE_SIN_EVENTOS_NIVEL
-                      : MENSAJE_SIN_EVENTOS_CATEGORIA}
+                    : diasActivos.length > 0 || franjaActiva !== "todas"
+                      ? MENSAJE_SIN_EVENTOS_HORARIO
+                      : nivelActivo !== "todos"
+                        ? MENSAJE_SIN_EVENTOS_NIVEL
+                        : MENSAJE_SIN_EVENTOS_CATEGORIA}
                 </p>
-                {(deporteActivo !== "todos" || nivelActivo !== "todos" || consulta.trim() !== "" || busquedaActiva !== null) && (
+                {(deporteActivo !== "todos" || nivelActivo !== "todos" || diasActivos.length > 0 || franjaActiva !== "todas" || consulta.trim() !== "" || busquedaActiva !== null) && (
                   <div className="acciones-estado-vacio">
                     {busquedaActiva && (
                       <button className="boton boton--secundario" type="button" onClick={quitarBusquedaUbicacion}>
                         Quitar búsqueda
+                      </button>
+                    )}
+                    {diasActivos.length > 0 && (
+                      <button
+                        className="boton boton--secundario"
+                        type="button"
+                        onClick={() => setDiasActivos([])}
+                      >
+                        Ver todos los días
+                      </button>
+                    )}
+                    {franjaActiva !== "todas" && (
+                      <button
+                        className="boton boton--secundario"
+                        type="button"
+                        onClick={() => setFranjaActiva("todas")}
+                      >
+                        Ver todas las franjas
                       </button>
                     )}
                     {nivelActivo !== "todos" && (
@@ -594,13 +678,15 @@ function App() {
                         Ver todos los deportes
                       </button>
                     )}
-                    {(deporteActivo !== "todos" || nivelActivo !== "todos" || consulta.trim() !== "") && (
+                    {(deporteActivo !== "todos" || nivelActivo !== "todos" || diasActivos.length > 0 || franjaActiva !== "todas" || consulta.trim() !== "") && (
                       <button
                         className="boton boton--primario"
                         type="button"
                         onClick={() => {
                           setDeporteActivo("todos");
                           setNivelActivo("todos");
+                          setDiasActivos([]);
+                          setFranjaActiva("todas");
                           setConsulta("");
                         }}
                       >
@@ -630,6 +716,7 @@ function TarjetaEvento({
   evento,
   reservando,
   reserva,
+  avisoSolapamiento,
   onAbrir,
   onReservar,
   onConfirmarCancelacion,
@@ -637,6 +724,7 @@ function TarjetaEvento({
   evento: Evento & { distanciaKm?: number };
   reservando: boolean;
   reserva?: ReservaUsuario;
+  avisoSolapamiento?: string;
   onAbrir: () => void;
   onReservar: () => void;
   onConfirmarCancelacion?: (eventoId: string) => void;
@@ -684,6 +772,11 @@ function TarjetaEvento({
           <BotonReserva evento={evento} reservando={reservando} onReservar={onReservar} />
         )}
       </div>
+      {avisoSolapamiento && (
+        <div className="tarjeta-evento__solapamiento">
+          <AvisoSolapamiento mensaje={avisoSolapamiento} />
+        </div>
+      )}
     </article>
   );
 }
