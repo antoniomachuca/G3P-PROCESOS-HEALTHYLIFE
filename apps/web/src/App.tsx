@@ -30,6 +30,8 @@ import { inscripcionCerrada } from "./cancelacion";
 import { esErrorDeSolapamiento, mensajeErrorReserva } from "./solapamiento";
 import { AvisoSolapamiento } from "./components/AvisoSolapamiento";
 import { BotonCancelarInscripcion } from "./components/BotonCancelarInscripcion";
+import { BotonExportarCalendario } from "./components/BotonExportarCalendario";
+import { puedeExportarCalendario } from "./calendario";
 import { BotonReserva, formatearTurnoListaEspera } from "./components/BotonReserva";
 import { FormularioEdicionEvento } from "./components/FormularioEdicionEvento";
 import { PanelAccionesEvento } from "./components/PanelAccionesEvento";
@@ -420,6 +422,9 @@ function App() {
                     tituloEvento={eventoSeleccionado.titulo}
                     onConfirmarCancelacion={gestionarCancelacion}
                   />
+                )}
+                {puedeExportarCalendario(eventoSeleccionado, reservas[eventoSeleccionado.id], viendoHistorico) && (
+                  <BotonExportarCalendario evento={eventoSeleccionado} usuarioId={USUARIO_DEMO} />
                 )}
                 <p className="nota-reserva">
                   {inscripcionCerrada(eventoSeleccionado.fechaLimiteInscripcion)

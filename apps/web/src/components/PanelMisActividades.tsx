@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { cargarMisActividades } from "../api";
 import { NOMBRE_DEPORTE, fechaHora } from "../formato";
 import type { Evento } from "../tipos";
+import { puedeExportarCalendario } from "../calendario";
+import { BotonExportarCalendario } from "./BotonExportarCalendario";
 import { IconoCalendario, IconoLugar } from "./Iconos";
 
 export type EstadoPanel =
@@ -15,14 +17,17 @@ export function TarjetaMiActividad({
   onAbrir,
   textoEstado = "Plaza confirmada",
   historica = false,
+  acciones,
 }: {
   evento: Evento;
   onAbrir: (evento: Evento) => void;
   textoEstado?: string;
   historica?: boolean;
+  /** Acciones extra (p. ej. exportar a calendario). Van fuera del botón: no se anidan botones. */
+  acciones?: ReactNode;
 }) {
   return (
-    <li className="mi-actividad">
+    <li className={`mi-actividad${acciones ? " mi-actividad--con-acciones" : ""}`}>
       <button
         type="button"
         className="mi-actividad__boton"
@@ -47,6 +52,7 @@ export function TarjetaMiActividad({
           </span>
         </span>
       </button>
+      {acciones}
     </li>
   );
 }
@@ -57,11 +63,14 @@ export function VistaPanelMisActividades({
   onAbrir,
   onReintentar,
   onExplorarCatalogo,
+  usuarioId,
 }: {
   estado: EstadoPanel;
   onAbrir: (evento: Evento) => void;
   onReintentar: () => void;
   onExplorarCatalogo: () => void;
+  /** HU-19: con usuario, cada tarjeta ofrece «Exportar a calendario» (todas son plazas confirmadas). */
+  usuarioId?: string;
 }) {
   return (
     <main id="mis-actividades" className="contenido contenido--panel">
@@ -108,7 +117,16 @@ export function VistaPanelMisActividades({
       {estado.tipo === "listo" && estado.eventos.length > 0 && (
         <ul className="lista-mis-actividades" aria-label="Mis actividades confirmadas">
           {estado.eventos.map((evento) => (
-            <TarjetaMiActividad key={evento.id} evento={evento} onAbrir={onAbrir} />
+            <TarjetaMiActividad
+              key={evento.id}
+              evento={evento}
+              onAbrir={onAbrir}
+              acciones={
+                usuarioId && puedeExportarCalendario(evento, { estado: "confirmada" }) ? (
+                  <BotonExportarCalendario evento={evento} usuarioId={usuarioId} />
+                ) : undefined
+              }
+            />
           ))}
         </ul>
       )}
@@ -145,6 +163,7 @@ export function PanelMisActividades({
       onAbrir={onAbrir}
       onReintentar={cargar}
       onExplorarCatalogo={onExplorarCatalogo}
+      usuarioId={usuarioId}
     />
   );
 }

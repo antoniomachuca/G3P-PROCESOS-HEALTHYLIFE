@@ -116,6 +116,27 @@ export async function reservarPlaza(eventoId: string, usuarioId: string): Promis
   return cuerpo as ResultadoReserva;
 }
 
+/**
+ * HU-19 / G3P-125: descarga el .ics del evento (GET /api/v1/events/{id}/calendar.ics).
+ * Solo funciona con plaza confirmada; si no, lanza ApiError con el mensaje de la API.
+ */
+export async function descargarCalendario(eventoId: string, usuarioId: string): Promise<Blob> {
+  const respuesta = await fetch(`/api/v1/events/${encodeURIComponent(eventoId)}/calendar.ics`, {
+    headers: { "X-User-Id": usuarioId },
+  });
+  if (!respuesta.ok) {
+    let mensaje = "";
+    try {
+      const cuerpo = (await respuesta.json()) as { mensaje?: string };
+      mensaje = typeof cuerpo.mensaje === "string" ? cuerpo.mensaje : "";
+    } catch {
+      // Respuesta sin JSON (p. ej. un proxy caído): se usa el mensaje por defecto.
+    }
+    throw new ApiError(respuesta.status, mensaje || "No se ha podido exportar el evento.");
+  }
+  return respuesta.blob();
+}
+
 export async function cancelarInscripcion(
   eventoId: string,
   usuarioId: string,

@@ -1,0 +1,21 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Healthy Life//Equipo 3//ES
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:evt_001@healthy-life
+DTSTAMP:20261010T080000Z
+DTSTART:20261018T080000Z
+DTEND:20261018T093000Z
+SUMMARY:Pádel de iniciación en el campus
+LOCATION:Pistas de pádel\, Campus de Alcorcón\, Universidad Rey Juan Carl
+ os\, Alcorcón
+GEO:40.3406;-3.8264
+DESCRIPTION:Punto de encuentro: Entrada del pabellón\, campus de Alcorcón
+ \nMaterial: Pala\, Zapatillas de pista\n\nSesión de iniciación. Se expli
+ ca el marcador y se juegan partidos cortos.
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+END:VEVENT
+END:VCALENDAR
