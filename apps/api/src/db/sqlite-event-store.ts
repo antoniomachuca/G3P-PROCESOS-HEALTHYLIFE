@@ -136,6 +136,24 @@ export class SqliteEventStore implements EventStore {
       );
   }
 
+  guardarEventos(eventos: readonly Evento[]): void {
+    // HU-10 / G3P-115: las sesiones de un evento recurrente se guardan todas o ninguna.
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      for (const evento of eventos) {
+        this.guardarEvento(evento);
+      }
+      this.db.exec("COMMIT");
+    } catch (error) {
+      try {
+        this.db.exec("ROLLBACK");
+      } catch {
+        // La transacción ya estaba cerrada.
+      }
+      throw error;
+    }
+  }
+
   obtenerEvento(id: string): Evento | undefined {
     const row = this.db.prepare(`SELECT ${EVENTO_COLUMNS} FROM eventos WHERE id = ?`).get(id) as
       | EventoRow

@@ -17,6 +17,8 @@ export type ResultadoCancelacion = {
 
 export interface EventStore {
   guardarEvento(evento: Evento): void;
+  /** HU-10 / G3P-115: guarda varios eventos en una transacción. Si uno falla, no se guarda ninguno. */
+  guardarEventos(eventos: readonly Evento[]): void;
   obtenerEvento(id: string): Evento | undefined;
   listarEventos(): Evento[];
   guardarReserva(reserva: Reserva): void;

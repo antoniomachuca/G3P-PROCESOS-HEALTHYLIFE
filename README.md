@@ -108,6 +108,12 @@ HU-09 (G3P-81): `POST /api/v1/events/{id}/cancel` con el cuerpo `{ "motivo": "..
 curl -X POST http://127.0.0.1:3001/api/v1/events/evt_001/cancel -H 'Content-Type: application/json' -H 'X-User-Id: usr_mock_001' -d '{"motivo": "Lluvia o condiciones meteorológicas adversas"}'
 ```
 
+HU-10 (G3P-115): `POST /api/v1/events` admite el campo opcional `recurrencia: { "dias": ["martes", "jueves"], "semanas": 4 }` para crear un evento que se repite cada semana. Los días se escriben `lunes` … `domingo`, sin tildes, y `semanas` es un entero entre 1 y 52. Cada día elegido empieza en su primera aparición a partir de `inicio` y se repite `semanas` veces, a la misma hora de Madrid también tras el cambio de hora. Se crea una sesión independiente por fecha, cada una con su propio `id`, el mismo aforo y los mismos datos base, y todas sus plazas libres; si hay `fechaLimiteInscripcion`, cada sesión la conserva con la misma antelación. Todas las sesiones se guardan en una sola transacción: si una falla, no se guarda ninguna. Responde `201` con `{ "eventos": [...] }`. Una recurrencia no válida responde `400`. Sin `recurrencia` (o con `null`), el alta crea un único evento como antes.
+
+```bash
+curl -X POST http://127.0.0.1:3001/api/v1/events -H 'Content-Type: application/json' -d '{"titulo": "Entrenamiento de running", "deporte": "running", "nivel": "intermedio", "descripcion": "Series en pista", "inicio": "2027-01-12T19:00:00+01:00", "fin": "2027-01-12T20:00:00+01:00", "lugar": {"nombre": "Pista de atletismo", "puntoEncuentro": "Gradas", "municipio": "Fuenlabrada", "direccion": "Campus de Fuenlabrada", "lat": 40.2849, "lng": -3.8188}, "aforoMaximo": 12, "material": [], "organizadorId": "usr_mock_010", "communityGroupId": null, "routineId": null, "recurrencia": {"dias": ["martes"], "semanas": 4}}'
+```
+
 HU-17 (G3P-28): `GET /api/v1/me/events` devuelve `{ "eventos": [...] }` con las actividades en las que el usuario tiene reserva `confirmada` y cuyo `fin` aún no ha pasado, ordenadas por `inicio`, con la misma forma que el catálogo (incluye `lugar.puntoEncuentro`). El usuario llega en la cabecera `X-User-Id` (sin ella responde `400`). Las reservas en lista de espera o canceladas y las actividades ya terminadas no salen; el histórico es HU-21 (G3P-46). La web lo muestra en **Mis actividades**, con estado vacío que enlaza al catálogo y tarjetas que abren la ficha.
 
 ```bash

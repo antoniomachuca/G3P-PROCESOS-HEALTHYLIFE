@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { EventStore } from "../domain/event-store.ts";
 import { ISO_CON_OFFSET } from "../domain/modelo.ts";
@@ -15,6 +16,7 @@ import {
   filtrarCatalogo,
   leerDiasConsulta,
 } from "../domain/catalogo.ts";
+import { construirSesionesRecurrentes } from "../domain/recurrencia.ts";
 import { leerBusquedaUbicacion } from "./busqueda-ubicacion.ts";
 import { eventoDeRutaCalendario, manejarCalendario } from "./calendario.ts";
 import { manejarEventosUsuario } from "./eventos-usuario.ts";
@@ -205,8 +207,26 @@ export function manejarReservas(
           return;
         }
 
+        const { recurrencia, ...datosEvento } = payload;
+
+        // HU-10 / G3P-115: con «recurrencia» se crea una sesión independiente por fecha, todas en una transacción.
+        if (recurrencia !== undefined && recurrencia !== null) {
+          if (typeof recurrencia !== "object" || Array.isArray(recurrencia)) {
+            responder(res, 400, { mensaje: "La recurrencia debe indicar los días y el número de semanas" });
+            return;
+          }
+          const sesiones = construirSesionesRecurrentes(
+            { ...datosEvento, estado: "abierta", aforoMinimo, fechaLimiteInscripcion },
+            { dias: recurrencia.dias, semanas: recurrencia.semanas },
+            () => `evt_${randomBytes(8).toString("hex")}`,
+          );
+          store.guardarEventos(sesiones);
+          responder(res, 201, { eventos: sesiones });
+          return;
+        }
+
         const nuevoEvento = {
-          ...payload,
+          ...datosEvento,
           id: `evt_${Date.now()}`,
           estado: "abierta",
           plazasDisponibles: payload.aforoMaximo,

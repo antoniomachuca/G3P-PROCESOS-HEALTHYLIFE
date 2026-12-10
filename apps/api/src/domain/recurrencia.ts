@@ -171,3 +171,36 @@ export function generarSesionesSemanales(
 
   return sesiones.sort((a, b) => a.inicioMs - b.inicioMs).map(({ sesion }) => sesion);
 }
+
+/** Datos comunes de todas las sesiones: el evento tal y como lo envía el organizador, sin id. */
+export type EventoBaseRecurrente = Omit<Evento, "id">;
+
+/**
+ * HU-10 / G3P-115: construye un evento independiente por sesión, con el mismo aforo y los mismos datos base.
+ *
+ * Cada sesión tiene su propio id y todas sus plazas libres. Si el evento base tiene fecha límite de
+ * inscripción, cada sesión la conserva con la misma antelación respecto a su inicio.
+ */
+export function construirSesionesRecurrentes(
+  base: EventoBaseRecurrente,
+  patron: PatronSemanal,
+  crearId: () => string,
+  zona: string = ZONA_HORARIA_EVENTOS,
+): Evento[] {
+  const sesiones = generarSesionesSemanales(base, patron, zona);
+  const antelacionLimiteMs = base.fechaLimiteInscripcion
+    ? Date.parse(base.inicio) - Date.parse(base.fechaLimiteInscripcion)
+    : null;
+
+  return sesiones.map((sesion) => ({
+    ...base,
+    id: crearId(),
+    inicio: sesion.inicio,
+    fin: sesion.fin,
+    plazasDisponibles: base.aforoMaximo,
+    fechaLimiteInscripcion:
+      antelacionLimiteMs === null || Number.isNaN(antelacionLimiteMs)
+        ? base.fechaLimiteInscripcion ?? null
+        : aIsoConOffset(Date.parse(sesion.inicio) - antelacionLimiteMs, zona),
+  }));
+}
