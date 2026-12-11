@@ -312,7 +312,7 @@ export function manejarReservas(
       }
       try {
         const motivo = validarMotivoCancelacion(cuerpo);
-        responder(res, 200, store.cancelarEvento(eventoId, motivo, usuarioId));
+        responder(res, 200, store.cancelarEvento(eventoId, motivo, usuarioId, ahora));
       } catch (error) {
         manejarErrorCancelacion(res, error);
       }
