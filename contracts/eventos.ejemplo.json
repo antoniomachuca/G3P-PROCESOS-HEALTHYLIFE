@@ -1,7 +1,7 @@
 {
   "version": "1",
   "modulo": "E3",
-  "descripcion": "Mock de intercambio del Equipo 3. El listado de eventos usa la clave eventos. userId pertenece a E1, communityGroupId a E4 y routineId a E5: son strings opacos. imagenUrl es la ruta o URL de la imagen del evento (puede ser null). aforoMinimo (entero >= 1 y <= aforoMaximo) y fechaLimiteInscripcion (ISO-8601 con offset anterior a inicio) son opcionales (pueden ser null). motivoCancelacion es el texto con el que el organizador canceló el evento (POST /api/v1/events/{id}/cancel); solo aparece en eventos con estado cancelada, que no salen en el listado. ejemploReserva es la respuesta de POST /api/v1/events/{id}/reservations y no forma parte del listado. ejemploBusquedaUbicacion documenta GET /api/v1/events?ubicacion=&radioKm= (HU-05): los eventos son los mismos que en el listado más distanciaKm (km en línea recta al punto buscado, un decimal), y la respuesta añade busqueda.",
+  "descripcion": "Mock de intercambio del Equipo 3. El listado de eventos usa la clave eventos. userId pertenece a E1, communityGroupId a E4 y routineId a E5: son strings opacos. imagenUrl es la ruta o URL de la imagen del evento (puede ser null). aforoMinimo (entero >= 1 y <= aforoMaximo) y fechaLimiteInscripcion (ISO-8601 con offset anterior a inicio) son opcionales (pueden ser null). motivoCancelacion es el texto con el que el organizador canceló el evento (POST /api/v1/events/{id}/cancel); solo aparece en eventos con estado cancelada, que no salen en el listado. ejemploReserva es la respuesta de POST /api/v1/events/{id}/reservations y no forma parte del listado. El organizador consulta el roster con GET /api/v1/events/{id}/attendance y marca una reserva confirmada con PATCH /api/v1/events/{id}/reservations/{reservaId}/attendance durante el horario del evento; asistidaEn es la fecha/hora ISO-8601 con offset en la que se marcó la asistencia. Las reservas confirmadas que no se marcaron pasan a no_presentado después de la hora de fin. ejemploBusquedaUbicacion documenta GET /api/v1/events?ubicacion=&radioKm= (HU-05): los eventos son los mismos que en el listado más distanciaKm (km en línea recta al punto buscado, un decimal), y la respuesta añade busqueda.",
   "eventos": [
     {
       "id": "evt_001",
@@ -109,6 +109,35 @@
     "creadaEn": "2026-10-01T12:05:00+02:00",
     "plazasDisponibles": 0,
     "turno": 2
+  },
+  "ejemploPaseLista": {
+    "peticion": "GET /api/v1/events/evt_001/attendance",
+    "cabecera": "X-User-Id: usr_mock_001 (organizador del evento)",
+    "respuesta": {
+      "eventoId": "evt_001",
+      "participantes": [
+        {
+          "reservaId": "ins_001",
+          "usuarioId": "usr_mock_010",
+          "estado": "confirmada",
+          "asistidaEn": null
+        }
+      ]
+    }
+  },
+  "ejemploMarcarAsistencia": {
+    "peticion": "PATCH /api/v1/events/evt_001/reservations/ins_001/attendance",
+    "cabecera": "X-User-Id: usr_mock_001 (organizador del evento)",
+    "respuesta": {
+      "reserva": {
+        "id": "ins_001",
+        "eventoId": "evt_001",
+        "usuarioId": "usr_mock_010",
+        "estado": "asistida",
+        "creadaEn": "2026-10-01T12:00:00+02:00",
+        "asistidaEn": "2026-10-18T10:15:00+02:00"
+      }
+    }
   },
   "ejemploEventosUsuario": {
     "user_id": "usuario-demo-001",

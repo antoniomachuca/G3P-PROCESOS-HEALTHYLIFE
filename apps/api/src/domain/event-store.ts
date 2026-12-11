@@ -22,6 +22,8 @@ export interface EventStore {
   guardarReserva(reserva: Reserva): void;
   obtenerReserva?(id: string): Reserva | undefined;
   listarReservas(eventoId: string): Reserva[];
+  marcarAsistencia(eventoId: string, reservaId: string, organizadorId: string, ahora?: Date): Reserva;
+  marcarNoPresentados(ahora?: Date): number;
   reservar(eventoId: string, usuarioId: string, ahora?: Date): ResultadoReserva;
   obtenerTurnoListaEspera?(eventoId: string, usuarioId: string): number | null;
   listarListaEspera?(eventoId: string): ReservaConTurno[];

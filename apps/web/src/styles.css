@@ -151,6 +151,15 @@ h1, h2, h3, p { margin-top: 0; }
 .tarjeta-evento__estado-reserva { padding: 0 16px 10px; }
 .tarjeta__acciones-inscrito { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .nota-reserva { margin: 11px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
+.pase-lista { margin-top: 30px; padding: 22px; border: 1px solid var(--border); border-top: 3px solid var(--urjc-red); }
+.pase-lista h2 { margin: 0 0 16px; font-size: 22px; }
+.pase-lista__participantes { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.pase-lista__participante { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--border); }
+.pase-lista__usuario { font-weight: 700; }
+.pase-lista__accion { display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 13px; }
+.pase-lista__estado, .pase-lista__nota, .pase-lista__vacio { color: var(--muted); }
+.pase-lista__error { color: #8b0013; }
+.pase-lista__error p { margin: 0 0 12px; }
 .aviso { position: fixed; right: 24px; bottom: 24px; z-index: 5; width: min(440px, calc(100vw - 32px)); display: flex; align-items: start; justify-content: space-between; gap: 16px; padding: 15px 16px; border-left: 4px solid var(--success); background: var(--urjc-white); box-shadow: 0 5px 22px #0002; animation: aparecer 180ms ease both; }
 .aviso--error { border-left-color: var(--urjc-red); }
 .aviso button { flex: 0 0 auto; padding: 0 3px; border: 0; background: transparent; color: var(--muted); font-size: 20px; line-height: 1; }
