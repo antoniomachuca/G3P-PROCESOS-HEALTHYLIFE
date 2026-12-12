@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ApiError, actualizarEvento, buscarEventosPorUbicacion, cancelarEvento, cancelarInscripcion, cargarEventos, cargarInscripcionesUsuario, reservarPlaza } from "./api";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { ApiError, actualizarEvento, buscarEventosPorUbicacion, cancelarEvento, cancelarInscripcion, cargarEventos, consultarInscripcionesUsuario, reservarPlaza } from "./api";
 import type { BusquedaUbicacion, Deporte, DiaSemana, Evento, EventoConDistancia, FranjaHoraria, Nivel, ReservaUsuario } from "./tipos";
 import {
   DEPORTES_FILTRO,
@@ -27,6 +27,7 @@ import {
 import { FormularioEvento } from "./FormularioEvento";
 import { BotonCancelarEvento } from "./components/BotonCancelarEvento";
 import { inscripcionCerrada } from "./cancelacion";
+import { combinarReservasConPromocion, formatearAvisoPromocion } from "./promocion";
 import { esErrorDeSolapamiento, mensajeErrorReserva } from "./solapamiento";
 import { AvisoSolapamiento } from "./components/AvisoSolapamiento";
 import { BotonCancelarInscripcion } from "./components/BotonCancelarInscripcion";
@@ -37,6 +38,7 @@ import { FormularioEdicionEvento } from "./components/FormularioEdicionEvento";
 import { PanelAccionesEvento } from "./components/PanelAccionesEvento";
 import { PanelHistorico } from "./components/PanelHistorico";
 import { PanelMisActividades } from "./components/PanelMisActividades";
+import { PanelPaseLista } from "./components/PanelPaseLista";
 import { BotonAvisos, PanelNotificaciones, useNotificaciones } from "./components/PanelNotificaciones";
 
 
@@ -82,6 +84,8 @@ function App() {
   const avisos = useNotificaciones(USUARIO_DEMO);
   const [reservandoId, setReservandoId] = useState("");
   const [reservas, setReservas] = useState<Record<string, ReservaUsuario>>({});
+  const reservasRef = useRef<Record<string, ReservaUsuario>>({});
+  const eventosRef = useRef<Evento[]>([]);
   const [solapamientoPorEvento, setSolapamientoPorEvento] = useState<Record<string, string>>({});
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [scrollPrevio, setScrollPrevio] = useState(0);
@@ -139,11 +143,67 @@ function App() {
   }
 
   useEffect(() => {
-    void actualizarCatalogo();
-    void cargarInscripcionesUsuario(USUARIO_DEMO).then((mapa) => {
-      setReservas((prev) => ({ ...mapa, ...prev }));
-    });
+    reservasRef.current = reservas;
+  }, [reservas]);
+
+  useEffect(() => {
+    eventosRef.current = eventos;
+  }, [eventos]);
+
+  // HU-15 / G3P-121: sincroniza las inscripciones activas y detecta promociones de lista de espera a plaza confirmada.
+  const sincronizarReservas = useCallback(async () => {
+    const mapa = await consultarInscripcionesUsuario(USUARIO_DEMO);
+    if (!mapa) return;
+    const { reservas: combinadas, eventosPromovidos } = combinarReservasConPromocion(reservasRef.current, mapa);
+    reservasRef.current = combinadas;
+    setReservas(combinadas);
+
+    if (eventosPromovidos.length > 0) {
+      const lista = await cargarEventos().catch(() => null);
+      const catalogoActual = lista ?? eventosRef.current;
+      if (lista) {
+        setEventos(lista);
+        setEventoSeleccionado((actual) => (actual ? lista.find((evento) => evento.id === actual.id) ?? null : null));
+      }
+      const eventosConTitulo = eventosPromovidos.map((id) => {
+        const encontrado = catalogoActual.find((evento) => evento.id === id);
+        return { id, titulo: encontrado?.titulo ?? "tu actividad" };
+      });
+      const textoAviso = formatearAvisoPromocion(eventosConTitulo);
+      if (textoAviso) {
+        setAviso({ tipo: "exito", texto: textoAviso });
+      }
+    }
   }, []);
+
+  useEffect(() => {
+    void actualizarCatalogo();
+    void sincronizarReservas();
+  }, [sincronizarReservas]);
+
+  const tieneEnEspera = Object.values(reservas).some((reserva) => reserva.estado === "en_espera");
+
+  useEffect(() => {
+    if (!tieneEnEspera) return;
+    const alVolver = () => {
+      if (document.visibilityState === "visible") {
+        void sincronizarReservas();
+      }
+    };
+    const alEnfocar = () => {
+      void sincronizarReservas();
+    };
+    const intervalo = window.setInterval(() => {
+      void sincronizarReservas();
+    }, 15_000);
+    window.addEventListener("focus", alEnfocar);
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      window.clearInterval(intervalo);
+      window.removeEventListener("focus", alEnfocar);
+      document.removeEventListener("visibilitychange", alVolver);
+    };
+  }, [tieneEnEspera, sincronizarReservas]);
 
   useEffect(() => {
     if (!aviso) return;
@@ -198,8 +258,7 @@ function App() {
           texto: error.message || "El aforo ha cambiado. Hemos actualizado las plazas disponibles.",
         });
         await actualizarCatalogo();
-        const mapa = await cargarInscripcionesUsuario(USUARIO_DEMO);
-        setReservas((prev) => ({ ...prev, ...mapa }));
+        await sincronizarReservas();
       } else {
         setAviso({
           tipo: "error",
@@ -434,16 +493,28 @@ function App() {
                 <p className="nota-reserva">
                   {inscripcionCerrada(eventoSeleccionado.fechaLimiteInscripcion)
                     ? "Inscripción cerrada: se ha superado la hora límite y no se admiten altas ni cancelaciones directas."
-                    : reservas[eventoSeleccionado.id]?.estado === "en_espera"
-                      ? "Estás en lista de espera por orden de llegada. Si alguien cancela, se asignará según el turno."
-                      : eventoSeleccionado.plazasDisponibles <= 0
-                        ? "Sin plazas libres. Puedes apuntarte a la lista de espera por orden de llegada."
-                        : "La confirmación se realiza en el momento."}
+                    : reservas[eventoSeleccionado.id]?.estado === "confirmada" && reservas[eventoSeleccionado.id]?.promovida
+                      ? "Has pasado automáticamente de la lista de espera a plaza confirmada."
+                      : reservas[eventoSeleccionado.id]?.estado === "confirmada"
+                        ? "Tienes plaza confirmada para esta actividad."
+                        : reservas[eventoSeleccionado.id]?.estado === "en_espera"
+                          ? "Estás en lista de espera por orden de llegada. Si alguien cancela, pasarás automáticamente a plaza confirmada según tu turno."
+                          : eventoSeleccionado.plazasDisponibles <= 0
+                            ? "Sin plazas libres. Puedes apuntarte a la lista de espera por orden de llegada."
+                            : "La confirmación se realiza en el momento."}
                 </p>
               </aside>
             </PanelAccionesEvento>
 
           </div>
+          {!viendoHistorico && eventoSeleccionado.organizadorId === USUARIO_DEMO && (
+            <PanelPaseLista
+              eventoId={eventoSeleccionado.id}
+              inicio={eventoSeleccionado.inicio}
+              fin={eventoSeleccionado.fin}
+              usuarioId={USUARIO_DEMO}
+            />
+          )}
         </main>
       ) : viendoAvisos ? (
         <PanelNotificaciones

@@ -13,6 +13,7 @@ export type ResultadoReserva = {
 export type ResultadoCancelacion = {
   reserva: Reserva;
   plazasDisponibles: number;
+  promovida?: Reserva | null;
 };
 
 export interface EventStore {
@@ -24,12 +25,19 @@ export interface EventStore {
   guardarReserva(reserva: Reserva): void;
   obtenerReserva?(id: string): Reserva | undefined;
   listarReservas(eventoId: string): Reserva[];
+  marcarAsistencia(eventoId: string, reservaId: string, organizadorId: string, ahora?: Date): Reserva;
+  marcarNoPresentados(ahora?: Date): number;
   reservar(eventoId: string, usuarioId: string, ahora?: Date): ResultadoReserva;
   obtenerTurnoListaEspera?(eventoId: string, usuarioId: string): number | null;
   listarListaEspera?(eventoId: string): ReservaConTurno[];
   listarReservasActivasPorUsuario?(usuarioId: string): ReservaConTurno[];
   cancelarReserva(eventoId: string, usuarioId: string, ahora?: Date): ResultadoCancelacion;
-  cancelarReservaPorId?(reservaId: string, usuarioId?: string, ahora?: Date): ResultadoCancelacion;
+  cancelarReservaPorId?(
+    reservaId: string,
+    usuarioId?: string,
+    ahora?: Date,
+    eventoIdEsperado?: string,
+  ): ResultadoCancelacion;
   listarEventosPorUsuario(usuarioId: string): Evento[];
   /** HU-16 / G3P-105: devuelve el evento confirmado del usuario cuyo horario se solapa con el evento indicado, si existe. */
   buscarSolapamientoConfirmado?(eventoId: string, usuarioId: string): Evento | undefined;

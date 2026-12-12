@@ -4,6 +4,7 @@ import type { EventStore, ReservaConTurno, ResultadoCancelacion, ResultadoReserv
 import { fechaIsoConOffset } from "../domain/fecha.ts";
 import { assertEvento, assertReserva, inscripcionCerradaPorLimite, type Evento, type Reserva } from "../domain/modelo.ts";
 import { ErrorDeReserva } from "../domain/errores-reserva.ts";
+import { ErrorDeAsistencia } from "../domain/errores-asistencia.ts";
 import { asegurarOrganizador, ErrorDeEdicion, validarCambiosEvento } from "../domain/edicion-evento.ts";
 import { asegurarCancelable, ErrorDeCancelacion } from "../domain/cancelacion-evento.ts";
 import { MENSAJE_SOLAPAMIENTO, buscarSolapamientoConfirmado } from "../domain/solapamiento.ts";
@@ -40,6 +41,7 @@ type ReservaRow = {
   usuario_id: string;
   estado: Reserva["estado"];
   creada_en: string;
+  asistida_en?: string | null;
 };
 
 const EVENTO_COLUMNS = `
@@ -86,13 +88,17 @@ function eventoDesdeFila(row: EventoRow): Evento {
 }
 
 function reservaDesdeFila(row: ReservaRow): Reserva {
-  return {
+  const reserva: Reserva = {
     id: row.id,
     eventoId: row.evento_id,
     usuarioId: row.usuario_id,
     estado: row.estado,
     creadaEn: row.creada_en,
   };
+  if (row.asistida_en) {
+    reserva.asistidaEn = row.asistida_en;
+  }
+  return reserva;
 }
 
 export class SqliteEventStore implements EventStore {
@@ -170,22 +176,105 @@ export class SqliteEventStore implements EventStore {
     assertReserva(reserva);
     this.db
       .prepare(
-        `INSERT INTO reservas (id, evento_id, usuario_id, estado, creada_en)
-         VALUES (?, ?, ?, ?, ?)`,
+        `INSERT INTO reservas (id, evento_id, usuario_id, estado, creada_en, asistida_en)
+         VALUES (?, ?, ?, ?, ?, ?)`,
       )
-      .run(reserva.id, reserva.eventoId, reserva.usuarioId, reserva.estado, reserva.creadaEn);
+      .run(reserva.id, reserva.eventoId, reserva.usuarioId, reserva.estado, reserva.creadaEn, reserva.asistidaEn ?? null);
   }
 
   listarReservas(eventoId: string): Reserva[] {
     const rows = this.db
       .prepare(
-        `SELECT id, evento_id, usuario_id, estado, creada_en
+        `SELECT id, evento_id, usuario_id, estado, creada_en, asistida_en
          FROM reservas
          WHERE evento_id = ?
          ORDER BY creada_en ASC, rowid ASC`,
       )
       .all(eventoId) as unknown as ReservaRow[];
     return rows.map(reservaDesdeFila);
+  }
+
+  marcarNoPresentados(ahora: Date = new Date()): number {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const resultado = this.db
+        .prepare(
+          `UPDATE reservas
+           SET estado = 'no_presentado'
+           WHERE estado = 'confirmada'
+             AND evento_id IN (
+               SELECT id FROM eventos
+               WHERE estado != 'cancelada' AND julianday(fin) <= julianday(?)
+             )`,
+        )
+        .run(fechaIsoConOffset(ahora));
+      const actualizadas = Number(resultado.changes);
+      this.db.exec("COMMIT");
+      return actualizadas;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  marcarAsistencia(eventoId: string, reservaId: string, organizadorId: string, ahora: Date = new Date()): Reserva {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const evento = this.obtenerEvento(eventoId);
+      if (!evento) {
+        throw new ErrorDeAsistencia("evento_no_encontrado", "La actividad no existe");
+      }
+      if (!organizadorId.trim()) {
+        throw new ErrorDeAsistencia("sin_usuario", "Falta la cabecera X-User-Id");
+      }
+      if (evento.organizadorId !== organizadorId) {
+        throw new ErrorDeAsistencia("no_organizador", "Solo el organizador puede pasar lista");
+      }
+
+      const instante = ahora.getTime();
+      const inicio = Date.parse(evento.inicio);
+      const fin = Date.parse(evento.fin);
+      if (!Number.isFinite(inicio) || !Number.isFinite(fin) || instante < inicio || instante >= fin) {
+        throw new ErrorDeAsistencia("fuera_de_horario", "La asistencia solo se puede marcar durante la actividad");
+      }
+
+      const fila = this.db
+        .prepare(
+          `SELECT id, evento_id, usuario_id, estado, creada_en, asistida_en
+           FROM reservas
+           WHERE id = ? AND evento_id = ?`,
+        )
+        .get(reservaId, eventoId) as ReservaRow | undefined;
+      if (!fila) {
+        throw new ErrorDeAsistencia("reserva_no_encontrada", "No existe esa inscripción en la actividad");
+      }
+      if (fila.estado !== "confirmada") {
+        throw new ErrorDeAsistencia("reserva_no_confirmada", "Solo se puede marcar la asistencia de una plaza confirmada");
+      }
+
+      const resultado = this.db
+        .prepare(
+          `UPDATE reservas
+           SET estado = 'asistida', asistida_en = ?
+           WHERE id = ? AND evento_id = ? AND estado = 'confirmada'`,
+        )
+        .run(fechaIsoConOffset(ahora), reservaId, eventoId);
+      if (Number(resultado.changes) !== 1) {
+        throw new ErrorDeAsistencia("reserva_no_confirmada", "La inscripción ya no está confirmada");
+      }
+
+      const actualizada = this.db
+        .prepare(
+          `SELECT id, evento_id, usuario_id, estado, creada_en, asistida_en
+           FROM reservas WHERE id = ?`,
+        )
+        .get(reservaId) as ReservaRow;
+      this.db.exec("COMMIT");
+      return reservaDesdeFila(actualizada);
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
   }
 
   private calcularTurnoEnEspera(eventoId: string, reservaId: string): number | null {
@@ -496,6 +585,63 @@ export class SqliteEventStore implements EventStore {
     return row ? reservaDesdeFila(row) : undefined;
   }
 
+  /**
+   * HU-15 / G3P-119: registra la baja y, si era plaza confirmada en un evento abierto,
+   * promueve automáticamente al turno #1 de la lista de espera dentro de la misma transacción
+   * sin exponer la plaza como libre al público general. Solo si la cola está vacía suma +1 plaza.
+   */
+  private ejecutarCancelacionActiva(row: ReservaRow, evento: Evento): ResultadoCancelacion {
+    this.db
+      .prepare(`UPDATE reservas SET estado = 'cancelada' WHERE id = ?`)
+      .run(row.id);
+
+    let plazasDisponibles = evento.plazasDisponibles;
+    let promovida: Reserva | null = null;
+
+    if (row.estado === "confirmada") {
+      const siguienteEnCola =
+        evento.estado === "abierta"
+          ? (this.db
+              .prepare(
+                `SELECT id, evento_id, usuario_id, estado, creada_en
+                 FROM reservas
+                 WHERE evento_id = ? AND estado = 'en_espera'
+                 ORDER BY ${ORDEN_COLA}
+                 LIMIT 1`,
+              )
+              .get(evento.id) as ReservaRow | undefined)
+          : undefined;
+
+      if (siguienteEnCola) {
+        this.db
+          .prepare(`UPDATE reservas SET estado = 'confirmada' WHERE id = ? AND estado = 'en_espera'`)
+          .run(siguienteEnCola.id);
+        promovida = reservaDesdeFila({ ...siguienteEnCola, estado: "confirmada" });
+      } else {
+        this.db
+          .prepare(
+            `UPDATE eventos
+             SET plazas_libres = MIN(capacidad, plazas_libres + 1)
+             WHERE id = ?`,
+          )
+          .run(evento.id);
+        plazasDisponibles = Math.min(evento.aforoMaximo, evento.plazasDisponibles + 1);
+      }
+    }
+
+    return {
+      reserva: {
+        id: row.id,
+        eventoId: row.evento_id,
+        usuarioId: row.usuario_id,
+        estado: "cancelada",
+        creadaEn: row.creada_en,
+      },
+      plazasDisponibles,
+      promovida,
+    };
+  }
+
   cancelarReserva(eventoId: string, usuarioId: string, ahora: Date = new Date()): ResultadoCancelacion {
     const usuario = usuarioId.trim();
     if (usuario.length === 0) {
@@ -549,34 +695,9 @@ export class SqliteEventStore implements EventStore {
         );
       }
 
-      this.db
-        .prepare(`UPDATE reservas SET estado = 'cancelada' WHERE id = ?`)
-        .run(row.id);
-
-      let plazasDisponibles = evento.plazasDisponibles;
-      if (row.estado === "confirmada") {
-        this.db
-          .prepare(
-            `UPDATE eventos
-             SET plazas_libres = MIN(capacidad, plazas_libres + 1)
-             WHERE id = ?`,
-          )
-          .run(eventoId);
-        plazasDisponibles = Math.min(evento.aforoMaximo, evento.plazasDisponibles + 1);
-      }
-
+      const resultado = this.ejecutarCancelacionActiva(row, evento);
       this.db.exec("COMMIT");
-
-      return {
-        reserva: {
-          id: row.id,
-          eventoId: row.evento_id,
-          usuarioId: row.usuario_id,
-          estado: "cancelada",
-          creadaEn: row.creada_en,
-        },
-        plazasDisponibles,
-      };
+      return resultado;
     } catch (error) {
       try {
         this.db.exec("ROLLBACK");
@@ -587,7 +708,12 @@ export class SqliteEventStore implements EventStore {
     }
   }
 
-  cancelarReservaPorId(reservaId: string, usuarioId?: string, ahora: Date = new Date()): ResultadoCancelacion {
+  cancelarReservaPorId(
+    reservaId: string,
+    usuarioId?: string,
+    ahora: Date = new Date(),
+    eventoIdEsperado?: string,
+  ): ResultadoCancelacion {
     this.db.exec("BEGIN IMMEDIATE");
     try {
       const row = this.db
@@ -598,7 +724,7 @@ export class SqliteEventStore implements EventStore {
         )
         .get(reservaId) as ReservaRow | undefined;
 
-      if (!row) {
+      if (!row || (eventoIdEsperado && row.evento_id !== eventoIdEsperado)) {
         throw new ErrorDeReserva("no_encontrado", "No se ha encontrado la reserva");
       }
 
@@ -608,6 +734,9 @@ export class SqliteEventStore implements EventStore {
 
       if (row.estado === "cancelada") {
         throw new ErrorDeReserva("ya_cancelada", "La inscripción ya estaba cancelada");
+      }
+      if (row.estado !== "confirmada" && row.estado !== "en_espera") {
+        throw new ErrorDeReserva("no_encontrado", "La inscripción no está activa");
       }
 
       const evento = this.obtenerEvento(row.evento_id);
@@ -629,34 +758,9 @@ export class SqliteEventStore implements EventStore {
         );
       }
 
-      this.db
-        .prepare(`UPDATE reservas SET estado = 'cancelada' WHERE id = ?`)
-        .run(reservaId);
-
-      let plazasDisponibles = evento.plazasDisponibles;
-      if (row.estado === "confirmada") {
-        this.db
-          .prepare(
-            `UPDATE eventos
-             SET plazas_libres = MIN(capacidad, plazas_libres + 1)
-             WHERE id = ?`,
-          )
-          .run(row.evento_id);
-        plazasDisponibles = Math.min(evento.aforoMaximo, evento.plazasDisponibles + 1);
-      }
-
+      const resultado = this.ejecutarCancelacionActiva(row, evento);
       this.db.exec("COMMIT");
-
-      return {
-        reserva: {
-          id: row.id,
-          eventoId: row.evento_id,
-          usuarioId: row.usuario_id,
-          estado: "cancelada",
-          creadaEn: row.creada_en,
-        },
-        plazasDisponibles,
-      };
+      return resultado;
     } catch (error) {
       try {
         this.db.exec("ROLLBACK");

@@ -1,5 +1,15 @@
 import type { CuerpoActualizacion } from "./edicion";
-import type { BusquedaUbicacion, EstadoReserva, Evento, EventoConDistancia, Notificacion, ReservaUsuario, ResultadoReserva } from "./tipos";
+import type {
+  BusquedaUbicacion,
+  EstadoReserva,
+  Evento,
+  EventoConDistancia,
+  Notificacion,
+  ParticipantePaseLista,
+  ReservaUsuario,
+  ResultadoCancelacion,
+  ResultadoReserva,
+} from "./tipos";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -51,6 +61,64 @@ export async function cargarEvento(eventoId: string): Promise<Evento> {
     );
   }
   return (await respuesta.json()) as Evento;
+}
+
+export async function cargarPaseLista(eventoId: string, usuarioId: string): Promise<ParticipantePaseLista[]> {
+  const respuesta = await fetch(`/api/v1/events/${encodeURIComponent(eventoId)}/attendance`, {
+    headers: { "X-User-Id": usuarioId },
+  });
+  const datos = (await respuesta.json().catch(() => ({}))) as {
+    participantes?: ParticipantePaseLista[];
+    mensaje?: string;
+  };
+  if (!respuesta.ok) {
+    throw new ApiError(respuesta.status, datos.mensaje || "No se ha podido cargar el pase de lista.");
+  }
+  if (!Array.isArray(datos.participantes)) {
+    throw new ApiError(500, "La respuesta del pase de lista no tiene un formato válido.");
+  }
+  return datos.participantes;
+}
+
+export async function marcarAsistencia(
+  eventoId: string,
+  reservaId: string,
+  usuarioId: string,
+): Promise<ParticipantePaseLista> {
+  const respuesta = await fetch(
+    `/api/v1/events/${encodeURIComponent(eventoId)}/reservations/${encodeURIComponent(reservaId)}/attendance`,
+    {
+      method: "PATCH",
+      headers: { "X-User-Id": usuarioId },
+    },
+  );
+  const datos = (await respuesta.json().catch(() => ({}))) as {
+    reserva?: {
+      id: string;
+      usuarioId: string;
+      estado: ParticipantePaseLista["estado"];
+      asistidaEn?: string | null;
+    };
+    mensaje?: string;
+  };
+  if (!respuesta.ok) {
+    throw new ApiError(respuesta.status, datos.mensaje || "No se ha podido registrar la asistencia.");
+  }
+  if (
+    !datos.reserva ||
+    typeof datos.reserva.id !== "string" ||
+    typeof datos.reserva.usuarioId !== "string" ||
+    datos.reserva.estado !== "asistida" ||
+    typeof datos.reserva.asistidaEn !== "string"
+  ) {
+    throw new ApiError(500, "La respuesta de asistencia no tiene un formato válido.");
+  }
+  return {
+    reservaId: datos.reserva.id,
+    usuarioId: datos.reserva.usuarioId,
+    estado: datos.reserva.estado,
+    asistidaEn: datos.reserva.asistidaEn,
+  };
 }
 
 /** HU-08 / G3P-58: guarda los cambios de un evento (PATCH /api/v1/events/{id}). Solo puede hacerlo su organizador. */
@@ -140,12 +208,12 @@ export async function descargarCalendario(eventoId: string, usuarioId: string): 
 export async function cancelarInscripcion(
   eventoId: string,
   usuarioId: string,
-): Promise<{ id: string; eventoId: string; usuarioId: string; estado: string; plazasDisponibles: number; mensaje: string }> {
+): Promise<ResultadoCancelacion> {
   const respuesta = await fetch(`/api/v1/events/${encodeURIComponent(eventoId)}/reservations`, {
     method: "DELETE",
     headers: { "X-User-Id": usuarioId },
   });
-  const cuerpo = (await respuesta.json()) as { id: string; eventoId: string; usuarioId: string; estado: string; plazasDisponibles: number; mensaje: string } | { mensaje?: string };
+  const cuerpo = (await respuesta.json()) as ResultadoCancelacion | { mensaje?: string };
 
   if (!respuesta.ok) {
     throw new ApiError(
@@ -154,15 +222,18 @@ export async function cancelarInscripcion(
     );
   }
 
-  return cuerpo as { id: string; eventoId: string; usuarioId: string; estado: string; plazasDisponibles: number; mensaje: string };
+  return cuerpo as ResultadoCancelacion;
 }
 
-export async function cargarInscripcionesUsuario(usuarioId: string): Promise<Record<string, ReservaUsuario>> {
+/** Consulta /api/v1/me/reservations y devuelve null si hay fallo de red o del servidor. */
+export async function consultarInscripcionesUsuario(
+  usuarioId: string,
+): Promise<Record<string, ReservaUsuario> | null> {
   try {
     const respuesta = await fetch("/api/v1/me/reservations", {
       headers: { "X-User-Id": usuarioId },
     });
-    if (!respuesta.ok) return {};
+    if (!respuesta.ok) return null;
     const datos = (await respuesta.json()) as {
       reservas?: Array<{
         eventoId?: string;
@@ -181,8 +252,12 @@ export async function cargarInscripcionesUsuario(usuarioId: string): Promise<Rec
     }
     return mapa;
   } catch {
-    return {};
+    return null;
   }
+}
+
+export async function cargarInscripcionesUsuario(usuarioId: string): Promise<Record<string, ReservaUsuario>> {
+  return (await consultarInscripcionesUsuario(usuarioId)) ?? {};
 }
 
 /**

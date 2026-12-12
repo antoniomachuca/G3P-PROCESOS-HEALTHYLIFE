@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { EventStore } from "../domain/event-store.ts";
 import { ISO_CON_OFFSET } from "../domain/modelo.ts";
 import { ErrorDeReserva } from "../domain/errores-reserva.ts";
+import { ErrorDeAsistencia } from "../domain/errores-asistencia.ts";
 import { ErrorDeEdicion } from "../domain/edicion-evento.ts";
 import { ErrorDeCancelacion, validarMotivoCancelacion } from "../domain/cancelacion-evento.ts";
 import {
@@ -160,6 +161,67 @@ export function manejarReservas(
     return;
   }
 
+  const listaAsistenciaEnRuta = ruta.match(/^\/api\/v1\/events\/([^/]+)\/attendance\/?$/);
+  if (listaAsistenciaEnRuta && req.method === "GET") {
+    const eventoId = decodeURIComponent(listaAsistenciaEnRuta[1]);
+    const organizadorId = cabecera(req, "x-user-id");
+    if (!organizadorId) {
+      responder(res, 401, { mensaje: "Falta la cabecera X-User-Id" });
+      return;
+    }
+    const evento = store.obtenerEvento(eventoId);
+    if (!evento) {
+      responder(res, 404, { mensaje: "La actividad no existe" });
+      return;
+    }
+    if (evento.organizadorId !== organizadorId) {
+      responder(res, 403, { mensaje: "Solo el organizador puede consultar el pase de lista" });
+      return;
+    }
+    const participantes = store
+      .listarReservas(eventoId)
+      .filter(
+        (reserva) =>
+          reserva.estado === "confirmada" || reserva.estado === "asistida" || reserva.estado === "no_presentado",
+      )
+      .map(({ id, usuarioId, estado, asistidaEn }) => ({
+        reservaId: id,
+        usuarioId,
+        estado,
+        asistidaEn: asistidaEn ?? null,
+      }));
+    responder(res, 200, { eventoId, participantes });
+    return;
+  }
+
+  const marcarAsistenciaEnRuta = ruta.match(
+    /^\/api\/v1\/events\/([^/]+)\/reservations\/([^/]+)\/attendance\/?$/,
+  );
+  if (marcarAsistenciaEnRuta) {
+    if (req.method !== "PATCH") {
+      req.resume();
+      responder(res, 405, { mensaje: "Método no permitido" });
+      return;
+    }
+    const organizadorId = cabecera(req, "x-user-id");
+    if (!organizadorId) {
+      responder(res, 401, { mensaje: "Falta la cabecera X-User-Id" });
+      return;
+    }
+    try {
+      const reserva = store.marcarAsistencia(
+        decodeURIComponent(marcarAsistenciaEnRuta[1]),
+        decodeURIComponent(marcarAsistenciaEnRuta[2]),
+        organizadorId,
+        ahora,
+      );
+      responder(res, 200, { reserva });
+    } catch (error) {
+      manejarErrorAsistencia(res, error);
+    }
+    return;
+  }
+
   // Ficha completa de un evento, también fuera del catálogo activo: el formulario de edición la precarga.
   const eventoEnRuta = ruta.match(/^\/api\/v1\/events\/([^/]+)\/?$/);
   if (req.method === "GET" && eventoEnRuta) {
@@ -270,7 +332,7 @@ export function manejarReservas(
       }
       try {
         const motivo = validarMotivoCancelacion(cuerpo);
-        responder(res, 200, store.cancelarEvento(eventoId, motivo, usuarioId));
+        responder(res, 200, store.cancelarEvento(eventoId, motivo, usuarioId, ahora));
       } catch (error) {
         manejarErrorCancelacion(res, error);
       }
@@ -349,8 +411,9 @@ export function manejarReservas(
       let resultado;
       if (rutaReserva.tipo === "reserva_directa" || (rutaReserva.tipo === "evento_reservas" && rutaReserva.reservaId)) {
         const idAUsar = rutaReserva.reservaId!;
+        const eventoEsperado = rutaReserva.tipo === "evento_reservas" ? rutaReserva.eventoId : undefined;
         if (store.cancelarReservaPorId) {
-          resultado = store.cancelarReservaPorId(idAUsar, usuarioId || undefined, ahora);
+          resultado = store.cancelarReservaPorId(idAUsar, usuarioId || undefined, ahora, eventoEsperado);
         } else if (rutaReserva.tipo === "evento_reservas") {
           resultado = store.cancelarReserva(rutaReserva.eventoId, usuarioId, ahora);
         } else {
@@ -371,7 +434,10 @@ export function manejarReservas(
         usuarioId: resultado.reserva.usuarioId,
         estado: resultado.reserva.estado,
         plazasDisponibles: resultado.plazasDisponibles,
-        mensaje: "Inscripción cancelada correctamente",
+        plazaPromovida: Boolean(resultado.promovida),
+        mensaje: resultado.promovida
+          ? "Inscripción cancelada correctamente. La plaza se ha asignado al primer usuario de la lista de espera."
+          : "Inscripción cancelada correctamente",
       });
     } catch (error) {
       manejarErrorReserva(res, error, "No se ha podido cancelar la inscripción");
@@ -424,6 +490,22 @@ function manejarErrorReserva(res: ServerResponse, error: unknown, fallbackMensaj
     return;
   }
   responder(res, 500, { mensaje: fallbackMensaje });
+}
+
+function manejarErrorAsistencia(res: ServerResponse, error: unknown): void {
+  if (error instanceof ErrorDeAsistencia) {
+    const status: Record<ErrorDeAsistencia["codigo"], number> = {
+      evento_no_encontrado: 404,
+      reserva_no_encontrada: 404,
+      sin_usuario: 401,
+      no_organizador: 403,
+      fuera_de_horario: 409,
+      reserva_no_confirmada: 409,
+    };
+    responder(res, status[error.codigo], { mensaje: error.message });
+    return;
+  }
+  responder(res, 500, { mensaje: "No se ha podido registrar la asistencia" });
 }
 
 
