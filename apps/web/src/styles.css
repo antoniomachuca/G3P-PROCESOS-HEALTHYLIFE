@@ -548,3 +548,13 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 .resumen-cancelacion__efectos { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .modal-dialogo__error { margin: 0 0 16px; padding: 10px 12px; border: 1px solid var(--urjc-red); border-radius: 4px; color: var(--urjc-black); font-size: 14px; }
 .modal-dialogo .campo { margin-bottom: 20px; }
+
+/* HU-10 / G3P-116: casilla «Evento recurrente» del formulario de alta. */
+.recurrencia { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 4px; }
+.recurrencia__casilla { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.recurrencia__casilla input { width: 18px; height: 18px; accent-color: var(--urjc-red); cursor: pointer; }
+.recurrencia__ayuda, .recurrencia__resumen { margin: 0; font-size: 13px; }
+.recurrencia__ayuda { color: var(--muted); }
+.recurrencia__resumen { font-weight: 700; }
+.recurrencia__semanas { display: flex; flex-direction: column; gap: 4px; max-width: 200px; }
+.recurrencia__semanas label { font-size: 12px; font-weight: 700; }

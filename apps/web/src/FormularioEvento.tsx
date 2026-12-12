@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { ApiError, crearEvento } from "./api";
 import { isoEnMadrid } from "./edicion";
-import type { Evento } from "./tipos";
+import { DIAS_SEMANA, NOMBRE_DIA_SEMANA } from "./formato";
+import type { DiaSemana, Evento } from "./tipos";
 
 type FormularioEventoProps = {
-  onCreado: (evento: Evento) => void;
+  /** Recibe el evento creado o, si es recurrente, todas sus sesiones. */
+  onCreado: (eventos: Evento[]) => void;
   onCancelar: () => void;
 };
 
@@ -26,9 +28,52 @@ export type DatosFormularioCreacion = {
   horaLimite: string;
   material: string;
   organizadorId: string;
+  /** HU-10: casilla «Evento recurrente». */
+  recurrente?: boolean;
+  diasRecurrencia?: readonly DiaSemana[];
+  semanasRecurrencia?: string;
 };
 
-export type PayloadCreacionEvento = Omit<Evento, "id" | "estado" | "plazasDisponibles">;
+/** Tope de semanas de una recurrencia; el mismo que aplica la API (MAX_SEMANAS_RECURRENCIA). */
+export const MAX_SEMANAS_RECURRENCIA = 52;
+
+export type RecurrenciaSemanal = { dias: DiaSemana[]; semanas: number };
+
+export type PayloadCreacionEvento = Omit<Evento, "id" | "estado" | "plazasDisponibles"> & {
+  recurrencia?: RecurrenciaSemanal | null;
+};
+
+/** HU-10 / G3P-116: valida los días y las semanas de la casilla «Evento recurrente». */
+export function construirRecurrencia(
+  diasElegidos: readonly DiaSemana[],
+  semanasRaw: string,
+): RecurrenciaSemanal {
+  const dias = DIAS_SEMANA.filter((dia) => diasElegidos.includes(dia));
+  if (dias.length === 0) {
+    throw new Error("Elige al menos un día de la semana para el evento recurrente.");
+  }
+  const semanas = Number(semanasRaw.trim());
+  if (semanasRaw.trim() === "" || !Number.isInteger(semanas) || semanas < 1 || semanas > MAX_SEMANAS_RECURRENCIA) {
+    throw new Error(`El número de semanas debe ser un entero entre 1 y ${MAX_SEMANAS_RECURRENCIA}.`);
+  }
+  return { dias, semanas };
+}
+
+/** Número de sesiones que generará la recurrencia, o null si los datos aún no son válidos. */
+export function contarSesionesRecurrentes(diasElegidos: readonly DiaSemana[], semanasRaw: string): number | null {
+  try {
+    const { dias, semanas } = construirRecurrencia(diasElegidos, semanasRaw);
+    return dias.length * semanas;
+  } catch {
+    return null;
+  }
+}
+
+/** Alterna un día en la selección y la devuelve en orden de lunes a domingo. */
+export function alternarDiaRecurrencia(actual: readonly DiaSemana[], dia: DiaSemana): DiaSemana[] {
+  const siguiente = actual.includes(dia) ? actual.filter((d) => d !== dia) : [...actual, dia];
+  return DIAS_SEMANA.filter((d) => siguiente.includes(d));
+}
 
 /** HU-11 / G3P-97: construye y valida el payload de alta incluyendo aforo mínimo y límite de inscripción. */
 export function construirPayloadCreacion(datos: DatosFormularioCreacion): PayloadCreacionEvento {
@@ -86,12 +131,19 @@ export function construirPayloadCreacion(datos: DatosFormularioCreacion): Payloa
     organizadorId: datos.organizadorId,
     communityGroupId: null,
     routineId: null,
+    recurrencia: datos.recurrente
+      ? construirRecurrencia(datos.diasRecurrencia ?? [], datos.semanasRecurrencia ?? "")
+      : null,
   };
 }
 
 export function FormularioEvento({ onCreado, onCancelar }: FormularioEventoProps) {
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
+  const [recurrente, setRecurrente] = useState(false);
+  const [diasRecurrencia, setDiasRecurrencia] = useState<DiaSemana[]>([]);
+  const [semanasRecurrencia, setSemanasRecurrencia] = useState("4");
+  const totalSesiones = contarSesionesRecurrentes(diasRecurrencia, semanasRecurrencia);
   const hoy = new Date().toISOString().split("T")[0];
 
   const manejarEnvio = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -121,6 +173,9 @@ export function FormularioEvento({ onCreado, onCancelar }: FormularioEventoProps
         horaLimite: campo("horaLimite"),
         material: campo("material"),
         organizadorId: import.meta.env.VITE_DEMO_USER_ID ?? "usr_mock_010",
+        recurrente,
+        diasRecurrencia,
+        semanasRecurrencia,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Revisa los datos introducidos.");
@@ -129,8 +184,8 @@ export function FormularioEvento({ onCreado, onCancelar }: FormularioEventoProps
 
     setCargando(true);
     try {
-      const eventoCreado = await crearEvento(nuevo);
-      onCreado(eventoCreado);
+      const eventosCreados = await crearEvento(nuevo);
+      onCreado(eventosCreados);
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -282,6 +337,65 @@ export function FormularioEvento({ onCreado, onCancelar }: FormularioEventoProps
           </div>
         </div>
 
+        <fieldset className="recurrencia">
+          <label className="recurrencia__casilla">
+            <input
+              type="checkbox"
+              name="recurrente"
+              checked={recurrente}
+              onChange={(e) => setRecurrente(e.target.checked)}
+            />
+            Evento recurrente
+          </label>
+          <p className="recurrencia__ayuda">
+            Se repite cada semana a la misma hora. Cada sesión se publica por separado, con el mismo aforo y los mismos datos.
+          </p>
+
+          {recurrente && (
+            <>
+              <span className="filtros-grupo__etiqueta" id="recurrencia-dias">Días de la semana *</span>
+              <div className="filtros-dias" role="group" aria-labelledby="recurrencia-dias">
+                {DIAS_SEMANA.map((dia) => {
+                  const activo = diasRecurrencia.includes(dia);
+                  return (
+                    <button
+                      key={dia}
+                      type="button"
+                      className={activo ? "filtro filtro--activo" : "filtro"}
+                      aria-pressed={activo}
+                      onClick={() => setDiasRecurrencia((actual) => alternarDiaRecurrencia(actual, dia))}
+                    >
+                      {NOMBRE_DIA_SEMANA[dia]}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="recurrencia__semanas">
+                <label htmlFor="semanasRecurrencia">Número de semanas *</label>
+                <input
+                  id="semanasRecurrencia"
+                  name="semanasRecurrencia"
+                  type="number"
+                  min="1"
+                  max={MAX_SEMANAS_RECURRENCIA}
+                  step="1"
+                  required
+                  className="filtro"
+                  value={semanasRecurrencia}
+                  onChange={(e) => setSemanasRecurrencia(e.target.value)}
+                />
+              </div>
+
+              <p className="recurrencia__resumen" aria-live="polite">
+                {totalSesiones === null
+                  ? "Elige los días y el número de semanas."
+                  : `Se crearán ${totalSesiones} ${totalSesiones === 1 ? "sesión independiente" : "sesiones independientes"}, a partir de la fecha de inicio.`}
+              </p>
+            </>
+          )}
+        </fieldset>
+
         <div>
           <label style={{ display: 'block', fontSize: '12px', fontWeight: 'bold', marginBottom: '4px' }}>Material necesario (separado por comas)</label>
           <input name="material" type="text" className="filtro" style={{ width: '100%', padding: '8px' }} placeholder="Ej: Esterilla, Toalla" />
@@ -289,7 +403,7 @@ export function FormularioEvento({ onCreado, onCancelar }: FormularioEventoProps
 
         <div style={{ display: 'flex', gap: '12px', marginTop: '16px' }}>
           <button type="submit" className="boton boton--primario" disabled={cargando}>
-            {cargando ? "Publicando..." : "Publicar evento"}
+            {cargando ? "Publicando..." : recurrente ? "Publicar sesiones" : "Publicar evento"}
           </button>
           <button type="button" className="boton boton--secundario" onClick={onCancelar} disabled={cargando}>
             Cancelar
