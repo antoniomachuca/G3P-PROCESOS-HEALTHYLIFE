@@ -80,7 +80,7 @@ test("G3P-61: Cancelar reserva confirmada incrementa en +1 las plazas disponible
   assert.equal(eventoDespues?.plazasDisponibles, 2);
 });
 
-test("G3P-61: Cancelar en evento completo (0 plazas) libera vacante (+1) y permite nueva reserva", async () => {
+test("G3P-61: Cancelar en evento completo (0 plazas) sin lista de espera libera vacante (+1) y permite nueva reserva", async () => {
   const store = inicializarStore();
   // Evento con capacidad 1 y 1 plaza libre
   const evento = crearEventoFuturo("evt_aforo_cero", 1, 1);
@@ -91,23 +91,44 @@ test("G3P-61: Cancelar en evento completo (0 plazas) libera vacante (+1) y permi
   assert.equal(res1.reserva.estado, "confirmada");
   assert.equal(store.obtenerEvento("evt_aforo_cero")?.plazasDisponibles, 0);
 
-  // Usuario 2 intenta reservar y queda en espera
-  const res2 = store.reservar("evt_aforo_cero", "usr_segundo");
-  assert.equal(res2.reserva.estado, "en_espera");
-  assert.equal(store.obtenerEvento("evt_aforo_cero")?.plazasDisponibles, 0);
-
-  // Usuario 1 cancela su plaza confirmada
+  // Usuario 1 cancela su plaza confirmada sin nadie en espera -> libera 1 plaza
   const resCancel = store.cancelarReserva("evt_aforo_cero", "usr_primero");
   assert.equal(resCancel.reserva.estado, "cancelada");
   assert.equal(resCancel.plazasDisponibles, 1);
+  assert.equal(resCancel.promovida, null);
 
   // El evento ahora tiene 1 plaza libre
   assert.equal(store.obtenerEvento("evt_aforo_cero")?.plazasDisponibles, 1);
 
-  // Un tercer usuario ahora puede reservar la plaza liberada
-  const res3 = store.reservar("evt_aforo_cero", "usr_tercero");
-  assert.equal(res3.reserva.estado, "confirmada");
+  // Otro usuario ahora puede reservar la plaza liberada
+  const res2 = store.reservar("evt_aforo_cero", "usr_tercero");
+  assert.equal(res2.reserva.estado, "confirmada");
   assert.equal(store.obtenerEvento("evt_aforo_cero")?.plazasDisponibles, 0);
+});
+
+test("G3P-119 / HU-15: Cancelar en evento completo con lista de espera promueve al turno 1 sin liberar plaza al público", async () => {
+  const store = inicializarStore();
+  const evento = crearEventoFuturo("evt_aforo_promocion", 1, 1);
+  store.guardarEvento(evento);
+
+  const res1 = store.reservar("evt_aforo_promocion", "usr_primero");
+  assert.equal(res1.reserva.estado, "confirmada");
+  const res2 = store.reservar("evt_aforo_promocion", "usr_segundo");
+  assert.equal(res2.reserva.estado, "en_espera");
+
+  // Al cancelar el titular, usr_segundo pasa a confirmada y las plazas libres siguen en 0
+  const resCancel = store.cancelarReserva("evt_aforo_promocion", "usr_primero");
+  assert.equal(resCancel.reserva.estado, "cancelada");
+  assert.equal(resCancel.plazasDisponibles, 0);
+  assert.equal(resCancel.promovida?.usuarioId, "usr_segundo");
+  assert.equal(resCancel.promovida?.estado, "confirmada");
+  assert.equal(store.obtenerEvento("evt_aforo_promocion")?.plazasDisponibles, 0);
+  assert.equal(store.obtenerReserva(res2.reserva.id)?.estado, "confirmada");
+
+  // Un tercer usuario no puede arrebatar la vacante: entra en lista de espera
+  const res3 = store.reservar("evt_aforo_promocion", "usr_tercero");
+  assert.equal(res3.reserva.estado, "en_espera");
+  assert.equal(res3.turno, 1);
 });
 
 test("G3P-61: Cancelar una reserva en lista de espera (en_espera) NO altera las plazas disponibles", async () => {

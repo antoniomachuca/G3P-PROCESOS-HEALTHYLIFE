@@ -192,5 +192,18 @@
         "cuando": "radio 0, negativo, no numérico, vacío o mayor de 100"
       }
     ]
+  },
+  "ejemploCancelacionConPromocion": {
+    "peticion": "DELETE /api/v1/events/evt_002/reservations",
+    "cabecera": "X-User-Id: usr_mock_010",
+    "respuesta": {
+      "id": "ins_0000000000000001",
+      "eventoId": "evt_002",
+      "usuarioId": "usr_mock_010",
+      "estado": "cancelada",
+      "plazasDisponibles": 0,
+      "plazaPromovida": true,
+      "mensaje": "Inscripción cancelada correctamente. La plaza se ha asignado al primer usuario de la lista de espera."
+    }
   }
 }

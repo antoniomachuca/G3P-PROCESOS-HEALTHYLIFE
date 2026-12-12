@@ -49,6 +49,17 @@ export type ResultadoReserva = {
 export type ReservaUsuario = {
   estado: EstadoReserva;
   turno?: number | null;
+  promovida?: boolean;
+};
+
+export type ResultadoCancelacion = {
+  id: string;
+  eventoId: string;
+  usuarioId: string;
+  estado: string;
+  plazasDisponibles: number;
+  plazaPromovida?: boolean;
+  mensaje: string;
 };
 
 export type ParticipantePaseLista = {

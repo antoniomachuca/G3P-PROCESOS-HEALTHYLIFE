@@ -391,8 +391,9 @@ export function manejarReservas(
       let resultado;
       if (rutaReserva.tipo === "reserva_directa" || (rutaReserva.tipo === "evento_reservas" && rutaReserva.reservaId)) {
         const idAUsar = rutaReserva.reservaId!;
+        const eventoEsperado = rutaReserva.tipo === "evento_reservas" ? rutaReserva.eventoId : undefined;
         if (store.cancelarReservaPorId) {
-          resultado = store.cancelarReservaPorId(idAUsar, usuarioId || undefined, ahora);
+          resultado = store.cancelarReservaPorId(idAUsar, usuarioId || undefined, ahora, eventoEsperado);
         } else if (rutaReserva.tipo === "evento_reservas") {
           resultado = store.cancelarReserva(rutaReserva.eventoId, usuarioId, ahora);
         } else {
@@ -413,7 +414,10 @@ export function manejarReservas(
         usuarioId: resultado.reserva.usuarioId,
         estado: resultado.reserva.estado,
         plazasDisponibles: resultado.plazasDisponibles,
-        mensaje: "Inscripción cancelada correctamente",
+        plazaPromovida: Boolean(resultado.promovida),
+        mensaje: resultado.promovida
+          ? "Inscripción cancelada correctamente. La plaza se ha asignado al primer usuario de la lista de espera."
+          : "Inscripción cancelada correctamente",
       });
     } catch (error) {
       manejarErrorReserva(res, error, "No se ha podido cancelar la inscripción");

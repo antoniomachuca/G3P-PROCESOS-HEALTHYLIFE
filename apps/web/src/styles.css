@@ -528,6 +528,44 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   text-align: right;
 }
 
+.indicador-promocion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--urjc-red);
+  border-left: 4px solid var(--urjc-red);
+  border-radius: 4px;
+  background: var(--urjc-white);
+  color: var(--urjc-black);
+}
+
+.indicador-promocion--compacto {
+  padding: 8px 10px;
+}
+
+.indicador-promocion__estado {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: var(--urjc-red);
+  color: var(--urjc-white);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.indicador-promocion__texto {
+  color: var(--urjc-black);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+}
+
 /* HU-18 (G3P-86): botón «Avisos» y panel de recordatorios. Solo tokens --urjc-* y el gris de bordes/texto secundario. */
 .navegacion__avisos { height: 100%; display: inline-flex; align-items: center; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: inherit; font: inherit; cursor: pointer; }
 .navegacion__avisos:hover { color: var(--urjc-red); }

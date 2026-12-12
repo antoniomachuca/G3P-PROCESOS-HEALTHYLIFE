@@ -8,6 +8,7 @@ export type VistaBotonReserva = {
   bloqueado: boolean;
   variante: VarianteBotonReserva;
   mostrarIndicadorEspera: boolean;
+  mostrarIndicadorPromocion: boolean;
   etiquetaEstadoEspera: string | null;
   textoTurno: string | null;
 };
@@ -40,6 +41,7 @@ export function resolverVistaBotonReserva({
       bloqueado: true,
       variante: sinPlazas ? "lista-espera" : "primario",
       mostrarIndicadorEspera: false,
+      mostrarIndicadorPromocion: false,
       etiquetaEstadoEspera: null,
       textoTurno: null,
     };
@@ -51,6 +53,7 @@ export function resolverVistaBotonReserva({
       bloqueado: true,
       variante: "bloqueado",
       mostrarIndicadorEspera: false,
+      mostrarIndicadorPromocion: Boolean(reserva.promovida),
       etiquetaEstadoEspera: null,
       textoTurno: null,
     };
@@ -62,6 +65,7 @@ export function resolverVistaBotonReserva({
       bloqueado: true,
       variante: "bloqueado",
       mostrarIndicadorEspera: true,
+      mostrarIndicadorPromocion: false,
       etiquetaEstadoEspera: "En Espera",
       textoTurno: formatearTurnoListaEspera(reserva.turno),
     };
@@ -74,6 +78,7 @@ export function resolverVistaBotonReserva({
       bloqueado: true,
       variante: "bloqueado",
       mostrarIndicadorEspera: false,
+      mostrarIndicadorPromocion: false,
       etiquetaEstadoEspera: null,
       textoTurno: null,
     };
@@ -85,6 +90,7 @@ export function resolverVistaBotonReserva({
       bloqueado: false,
       variante: "lista-espera",
       mostrarIndicadorEspera: false,
+      mostrarIndicadorPromocion: false,
       etiquetaEstadoEspera: null,
       textoTurno: null,
     };
@@ -95,6 +101,7 @@ export function resolverVistaBotonReserva({
     bloqueado: false,
     variante: "primario",
     mostrarIndicadorEspera: false,
+    mostrarIndicadorPromocion: false,
     etiquetaEstadoEspera: null,
     textoTurno: null,
   };
@@ -121,23 +128,41 @@ export function IndicadorListaEspera({
   );
 }
 
+export function IndicadorPromocionConfirmada({
+  compacto = false,
+}: {
+  compacto?: boolean;
+}) {
+  return (
+    <div
+      className={compacto ? "indicador-promocion indicador-promocion--compacto" : "indicador-promocion"}
+      role="status"
+      aria-live="polite"
+    >
+      <span className="indicador-promocion__estado">Confirmada</span>
+      <span className="indicador-promocion__texto">Promovida desde lista de espera</span>
+    </div>
+  );
+}
+
 export type BotonReservaProps = {
   evento: Pick<Evento, "plazasDisponibles" | "fechaLimiteInscripcion">;
   reservando: boolean;
   reserva?: ReservaUsuario;
   estadoReserva?: EstadoReserva;
   turno?: number | null;
+  promovida?: boolean;
   onReservar: () => void;
   className?: string;
   mostrarIndicador?: boolean;
 };
 
 /**
- * Botón principal de inscripción y lista de espera (HU-14 / G3P-101):
+ * Botón principal de inscripción y lista de espera (HU-14 / G3P-101 y HU-15 / G3P-121):
  * - Con plazas libres: permite reservar plaza.
  * - Con 0 plazas libres: muestra "Apuntarme a lista de espera" habilitado.
  * - Si el usuario ya tiene reserva confirmada o está en lista de espera: aparece bloqueado
- *   evitando duplicados y, si está en espera, muestra su estado "En Espera" y su turno.
+ *   evitando duplicados y muestra su turno en espera o el distintivo de promoción confirmada.
  */
 export function BotonReserva({
   evento,
@@ -145,12 +170,13 @@ export function BotonReserva({
   reserva,
   estadoReserva,
   turno,
+  promovida,
   onReservar,
   className = "",
   mostrarIndicador = true,
 }: BotonReservaProps) {
   const reservaEfectiva: ReservaUsuario | undefined =
-    reserva ?? (estadoReserva ? { estado: estadoReserva, turno } : undefined);
+    reserva ?? (estadoReserva ? { estado: estadoReserva, turno, promovida } : undefined);
 
   const vista = resolverVistaBotonReserva({
     plazasDisponibles: evento.plazasDisponibles,
@@ -181,6 +207,9 @@ export function BotonReserva({
       </button>
       {mostrarIndicador && vista.mostrarIndicadorEspera && (
         <IndicadorListaEspera turno={reservaEfectiva?.turno} />
+      )}
+      {mostrarIndicador && vista.mostrarIndicadorPromocion && (
+        <IndicadorPromocionConfirmada />
       )}
     </div>
   );
