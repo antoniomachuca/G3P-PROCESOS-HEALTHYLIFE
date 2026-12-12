@@ -193,15 +193,18 @@ test("G3P-103: las bajas intermedias, en cabeza y al final recalculan los turnos
   assert.equal(plazasLibres(db), 0, "salir de la cola no libera ninguna plaza");
 });
 
-test("G3P-103: la baja de quien tenía plaza no reordena ni vacía la cola", () => {
-  const { store } = almacenCompleto();
+test("G3P-103 / HU-15: la baja de quien tenía plaza promueve al turno #1 y mantiene el orden del resto de la cola", () => {
+  const { db, store } = almacenCompleto();
   store.reservar(EVENTO, "usr_mock_a");
   store.reservar(EVENTO, "usr_mock_b");
 
-  store.cancelarReserva(EVENTO, TITULAR);
+  const baja = store.cancelarReserva(EVENTO, TITULAR);
 
-  // La promoción del turno #1 a plaza confirmada es HU-15 (G3P-26) y aquí no se prueba.
-  assert.deepEqual(cola(store), ["usr_mock_a", "usr_mock_b"]);
+  assert.equal(baja.plazasDisponibles, 0);
+  assert.equal(baja.promovida?.usuarioId, "usr_mock_a");
+  assert.deepEqual(estadosPersistidos(db, "usr_mock_a"), ["confirmada"]);
+  assert.deepEqual(cola(store), ["usr_mock_b"]);
+  assert.equal(plazasLibres(db), 0);
 });
 
 test("G3P-103: quien se da de baja y vuelve entra al final de la cola, también la segunda vez", () => {

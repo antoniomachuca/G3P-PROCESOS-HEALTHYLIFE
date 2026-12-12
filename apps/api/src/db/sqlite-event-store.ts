@@ -567,6 +567,63 @@ export class SqliteEventStore implements EventStore {
     return row ? reservaDesdeFila(row) : undefined;
   }
 
+  /**
+   * HU-15 / G3P-119: registra la baja y, si era plaza confirmada en un evento abierto,
+   * promueve automáticamente al turno #1 de la lista de espera dentro de la misma transacción
+   * sin exponer la plaza como libre al público general. Solo si la cola está vacía suma +1 plaza.
+   */
+  private ejecutarCancelacionActiva(row: ReservaRow, evento: Evento): ResultadoCancelacion {
+    this.db
+      .prepare(`UPDATE reservas SET estado = 'cancelada' WHERE id = ?`)
+      .run(row.id);
+
+    let plazasDisponibles = evento.plazasDisponibles;
+    let promovida: Reserva | null = null;
+
+    if (row.estado === "confirmada") {
+      const siguienteEnCola =
+        evento.estado === "abierta"
+          ? (this.db
+              .prepare(
+                `SELECT id, evento_id, usuario_id, estado, creada_en
+                 FROM reservas
+                 WHERE evento_id = ? AND estado = 'en_espera'
+                 ORDER BY ${ORDEN_COLA}
+                 LIMIT 1`,
+              )
+              .get(evento.id) as ReservaRow | undefined)
+          : undefined;
+
+      if (siguienteEnCola) {
+        this.db
+          .prepare(`UPDATE reservas SET estado = 'confirmada' WHERE id = ? AND estado = 'en_espera'`)
+          .run(siguienteEnCola.id);
+        promovida = reservaDesdeFila({ ...siguienteEnCola, estado: "confirmada" });
+      } else {
+        this.db
+          .prepare(
+            `UPDATE eventos
+             SET plazas_libres = MIN(capacidad, plazas_libres + 1)
+             WHERE id = ?`,
+          )
+          .run(evento.id);
+        plazasDisponibles = Math.min(evento.aforoMaximo, evento.plazasDisponibles + 1);
+      }
+    }
+
+    return {
+      reserva: {
+        id: row.id,
+        eventoId: row.evento_id,
+        usuarioId: row.usuario_id,
+        estado: "cancelada",
+        creadaEn: row.creada_en,
+      },
+      plazasDisponibles,
+      promovida,
+    };
+  }
+
   cancelarReserva(eventoId: string, usuarioId: string, ahora: Date = new Date()): ResultadoCancelacion {
     const usuario = usuarioId.trim();
     if (usuario.length === 0) {
@@ -620,34 +677,9 @@ export class SqliteEventStore implements EventStore {
         );
       }
 
-      this.db
-        .prepare(`UPDATE reservas SET estado = 'cancelada' WHERE id = ?`)
-        .run(row.id);
-
-      let plazasDisponibles = evento.plazasDisponibles;
-      if (row.estado === "confirmada") {
-        this.db
-          .prepare(
-            `UPDATE eventos
-             SET plazas_libres = MIN(capacidad, plazas_libres + 1)
-             WHERE id = ?`,
-          )
-          .run(eventoId);
-        plazasDisponibles = Math.min(evento.aforoMaximo, evento.plazasDisponibles + 1);
-      }
-
+      const resultado = this.ejecutarCancelacionActiva(row, evento);
       this.db.exec("COMMIT");
-
-      return {
-        reserva: {
-          id: row.id,
-          eventoId: row.evento_id,
-          usuarioId: row.usuario_id,
-          estado: "cancelada",
-          creadaEn: row.creada_en,
-        },
-        plazasDisponibles,
-      };
+      return resultado;
     } catch (error) {
       try {
         this.db.exec("ROLLBACK");

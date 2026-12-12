@@ -13,6 +13,7 @@ export type ResultadoReserva = {
 export type ResultadoCancelacion = {
   reserva: Reserva;
   plazasDisponibles: number;
+  promovida?: Reserva | null;
 };
 
 export interface EventStore {
