@@ -690,7 +690,12 @@ export class SqliteEventStore implements EventStore {
     }
   }
 
-  cancelarReservaPorId(reservaId: string, usuarioId?: string, ahora: Date = new Date()): ResultadoCancelacion {
+  cancelarReservaPorId(
+    reservaId: string,
+    usuarioId?: string,
+    ahora: Date = new Date(),
+    eventoIdEsperado?: string,
+  ): ResultadoCancelacion {
     this.db.exec("BEGIN IMMEDIATE");
     try {
       const row = this.db
@@ -701,7 +706,7 @@ export class SqliteEventStore implements EventStore {
         )
         .get(reservaId) as ReservaRow | undefined;
 
-      if (!row) {
+      if (!row || (eventoIdEsperado && row.evento_id !== eventoIdEsperado)) {
         throw new ErrorDeReserva("no_encontrado", "No se ha encontrado la reserva");
       }
 
@@ -711,6 +716,9 @@ export class SqliteEventStore implements EventStore {
 
       if (row.estado === "cancelada") {
         throw new ErrorDeReserva("ya_cancelada", "La inscripción ya estaba cancelada");
+      }
+      if (row.estado !== "confirmada" && row.estado !== "en_espera") {
+        throw new ErrorDeReserva("no_encontrado", "La inscripción no está activa");
       }
 
       const evento = this.obtenerEvento(row.evento_id);
@@ -732,34 +740,9 @@ export class SqliteEventStore implements EventStore {
         );
       }
 
-      this.db
-        .prepare(`UPDATE reservas SET estado = 'cancelada' WHERE id = ?`)
-        .run(reservaId);
-
-      let plazasDisponibles = evento.plazasDisponibles;
-      if (row.estado === "confirmada") {
-        this.db
-          .prepare(
-            `UPDATE eventos
-             SET plazas_libres = MIN(capacidad, plazas_libres + 1)
-             WHERE id = ?`,
-          )
-          .run(row.evento_id);
-        plazasDisponibles = Math.min(evento.aforoMaximo, evento.plazasDisponibles + 1);
-      }
-
+      const resultado = this.ejecutarCancelacionActiva(row, evento);
       this.db.exec("COMMIT");
-
-      return {
-        reserva: {
-          id: row.id,
-          eventoId: row.evento_id,
-          usuarioId: row.usuario_id,
-          estado: "cancelada",
-          creadaEn: row.creada_en,
-        },
-        plazasDisponibles,
-      };
+      return resultado;
     } catch (error) {
       try {
         this.db.exec("ROLLBACK");
