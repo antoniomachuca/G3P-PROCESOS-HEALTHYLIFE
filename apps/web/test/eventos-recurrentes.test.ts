@@ -61,6 +61,16 @@ describe("HU-10 / G3P-116: formulario de alta con recurrencia", () => {
     assert.equal(payload.inicio, "2027-01-12T19:00:00+01:00");
   });
 
+  it("G3P-117: la primera sesión lleva el offset de su fecha a ambos lados del cambio de hora", () => {
+    const recurrente = { recurrente: true, diasRecurrencia: ["martes"] as const, semanasRecurrencia: "4" };
+    const invierno = construirPayloadCreacion({ ...DATOS_BASE, ...recurrente, fecha: "2027-03-23", hora: "19:00" });
+    const verano = construirPayloadCreacion({ ...DATOS_BASE, ...recurrente, fecha: "2027-03-30", hora: "19:00" });
+    assert.equal(invierno.inicio, "2027-03-23T19:00:00+01:00");
+    assert.equal(verano.inicio, "2027-03-30T19:00:00+02:00");
+    // La duración se suma en horas reales: el fin queda una hora después del inicio.
+    assert.equal(Date.parse(verano.fin) - Date.parse(verano.inicio), 3_600_000);
+  });
+
   it("sin la casilla marcada no envía recurrencia aunque haya días elegidos", () => {
     const payload = construirPayloadCreacion({
       ...DATOS_BASE,

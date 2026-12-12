@@ -133,6 +133,8 @@ function leerSemanas(semanas: number): number {
  *   `semanas` veces. «Martes por 4 semanas» da 4 sesiones; «martes y jueves por 4 semanas», 8.
  * - Las horas se conservan en hora de Madrid, también al cruzar un cambio de hora. Si el evento
  *   acaba al día siguiente (por ejemplo, de 23:00 a 00:30), cada sesión acaba también al día siguiente.
+ * - Si la hora de inicio no existe un día (el salto de 02:00 a 03:00 de marzo), esa sesión empieza una
+ *   hora más tarde y dura lo mismo que el evento base. Si la hora se repite (octubre), se toma la segunda.
  *
  * Devuelve las sesiones en orden cronológico, en ISO-8601 con el offset que corresponde a cada fecha.
  * Lanza un Error con un mensaje en español si los datos no son válidos.
@@ -161,7 +163,12 @@ export function generarSesionesSemanales(
     for (let semana = 0; semana < semanas; semana += 1) {
       const diaCivil = inicioPared.diaCivil + desplazamiento + semana * 7;
       const inicioSesion = desdePared({ ...inicioPared, diaCivil }, zona);
-      const finSesion = desdePared({ ...finPared, diaCivil: diaCivil + diasHastaFin }, zona);
+      let finSesion = desdePared({ ...finPared, diaCivil: diaCivil + diasHastaFin }, zona);
+      // G3P-117: si la hora de inicio no existe ese día (salto de marzo), el inicio se retrasa una hora
+      // y el fin podría quedar igual o antes; entonces la sesión conserva la duración del evento base.
+      if (finSesion <= inicioSesion) {
+        finSesion = inicioSesion + (finMs - inicioMs);
+      }
       sesiones.push({
         inicioMs: inicioSesion,
         sesion: { inicio: aIsoConOffset(inicioSesion, zona), fin: aIsoConOffset(finSesion, zona) },
@@ -179,7 +186,9 @@ export type EventoBaseRecurrente = Omit<Evento, "id">;
  * HU-10 / G3P-115: construye un evento independiente por sesión, con el mismo aforo y los mismos datos base.
  *
  * Cada sesión tiene su propio id y todas sus plazas libres. Si el evento base tiene fecha límite de
- * inscripción, cada sesión la conserva con la misma antelación respecto a su inicio.
+ * inscripción, cada sesión la conserva con la misma antelación respecto a su inicio, contada como el
+ * inicio y el fin en hora de Madrid (G3P-117): «2 días antes a las 19:00» sigue siendo a las 19:00
+ * después del cambio de hora.
  */
 export function construirSesionesRecurrentes(
   base: EventoBaseRecurrente,
@@ -188,9 +197,22 @@ export function construirSesionesRecurrentes(
   zona: string = ZONA_HORARIA_EVENTOS,
 ): Evento[] {
   const sesiones = generarSesionesSemanales(base, patron, zona);
-  const antelacionLimiteMs = base.fechaLimiteInscripcion
-    ? Date.parse(base.inicio) - Date.parse(base.fechaLimiteInscripcion)
-    : null;
+  const inicioBaseMs = Date.parse(base.inicio);
+  const limiteBaseMs = base.fechaLimiteInscripcion ? Date.parse(base.fechaLimiteInscripcion) : Number.NaN;
+  const limitePared = Number.isNaN(limiteBaseMs) ? null : aPared(limiteBaseMs, zona);
+  const diasAntesLimite = limitePared ? aPared(inicioBaseMs, zona).diaCivil - limitePared.diaCivil : 0;
+
+  const limiteDeSesion = (inicioSesion: string): string | null => {
+    if (!limitePared) return base.fechaLimiteInscripcion ?? null;
+    const inicioSesionMs = Date.parse(inicioSesion);
+    const diaSesion = aPared(inicioSesionMs, zona).diaCivil;
+    let limiteMs = desdePared({ ...limitePared, diaCivil: diaSesion - diasAntesLimite }, zona);
+    // Si la sesión empezó más tarde por el salto de marzo, el límite nunca puede quedar en o tras el inicio.
+    if (limiteMs >= inicioSesionMs) {
+      limiteMs = inicioSesionMs - (inicioBaseMs - limiteBaseMs);
+    }
+    return aIsoConOffset(limiteMs, zona);
+  };
 
   return sesiones.map((sesion) => ({
     ...base,
@@ -198,9 +220,6 @@ export function construirSesionesRecurrentes(
     inicio: sesion.inicio,
     fin: sesion.fin,
     plazasDisponibles: base.aforoMaximo,
-    fechaLimiteInscripcion:
-      antelacionLimiteMs === null || Number.isNaN(antelacionLimiteMs)
-        ? base.fechaLimiteInscripcion ?? null
-        : aIsoConOffset(Date.parse(sesion.inicio) - antelacionLimiteMs, zona),
+    fechaLimiteInscripcion: limiteDeSesion(sesion.inicio),
   }));
 }
