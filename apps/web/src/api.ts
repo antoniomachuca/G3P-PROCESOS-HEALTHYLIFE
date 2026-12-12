@@ -7,6 +7,7 @@ import type {
   Notificacion,
   ParticipantePaseLista,
   ReservaUsuario,
+  ResultadoCancelacion,
   ResultadoReserva,
 } from "./tipos";
 
@@ -207,12 +208,12 @@ export async function descargarCalendario(eventoId: string, usuarioId: string): 
 export async function cancelarInscripcion(
   eventoId: string,
   usuarioId: string,
-): Promise<{ id: string; eventoId: string; usuarioId: string; estado: string; plazasDisponibles: number; mensaje: string }> {
+): Promise<ResultadoCancelacion> {
   const respuesta = await fetch(`/api/v1/events/${encodeURIComponent(eventoId)}/reservations`, {
     method: "DELETE",
     headers: { "X-User-Id": usuarioId },
   });
-  const cuerpo = (await respuesta.json()) as { id: string; eventoId: string; usuarioId: string; estado: string; plazasDisponibles: number; mensaje: string } | { mensaje?: string };
+  const cuerpo = (await respuesta.json()) as ResultadoCancelacion | { mensaje?: string };
 
   if (!respuesta.ok) {
     throw new ApiError(
@@ -221,15 +222,18 @@ export async function cancelarInscripcion(
     );
   }
 
-  return cuerpo as { id: string; eventoId: string; usuarioId: string; estado: string; plazasDisponibles: number; mensaje: string };
+  return cuerpo as ResultadoCancelacion;
 }
 
-export async function cargarInscripcionesUsuario(usuarioId: string): Promise<Record<string, ReservaUsuario>> {
+/** Consulta /api/v1/me/reservations y devuelve null si hay fallo de red o del servidor. */
+export async function consultarInscripcionesUsuario(
+  usuarioId: string,
+): Promise<Record<string, ReservaUsuario> | null> {
   try {
     const respuesta = await fetch("/api/v1/me/reservations", {
       headers: { "X-User-Id": usuarioId },
     });
-    if (!respuesta.ok) return {};
+    if (!respuesta.ok) return null;
     const datos = (await respuesta.json()) as {
       reservas?: Array<{
         eventoId?: string;
@@ -248,8 +252,12 @@ export async function cargarInscripcionesUsuario(usuarioId: string): Promise<Rec
     }
     return mapa;
   } catch {
-    return {};
+    return null;
   }
+}
+
+export async function cargarInscripcionesUsuario(usuarioId: string): Promise<Record<string, ReservaUsuario>> {
+  return (await consultarInscripcionesUsuario(usuarioId)) ?? {};
 }
 
 export async function crearEvento(datosEvento: Omit<Evento, "id" | "estado" | "plazasDisponibles">): Promise<Evento> {
