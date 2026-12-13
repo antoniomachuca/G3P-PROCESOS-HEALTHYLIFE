@@ -260,23 +260,31 @@ export async function cargarInscripcionesUsuario(usuarioId: string): Promise<Rec
   return (await consultarInscripcionesUsuario(usuarioId)) ?? {};
 }
 
-export async function crearEvento(datosEvento: Omit<Evento, "id" | "estado" | "plazasDisponibles">): Promise<Evento> {
+/**
+ * Alta de evento (POST /api/v1/events). Devuelve siempre una lista: un único evento,
+ * o todas las sesiones si el payload lleva `recurrencia` (HU-10 / G3P-116).
+ */
+export async function crearEvento(
+  datosEvento: Omit<Evento, "id" | "estado" | "plazasDisponibles"> & {
+    recurrencia?: { dias: string[]; semanas: number } | null;
+  },
+): Promise<Evento[]> {
   const respuesta = await fetch("/api/v1/events", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(datosEvento),
   });
-  
-  const cuerpo = (await respuesta.json()) as Evento | { mensaje?: string };
-  
+
+  const cuerpo = (await respuesta.json()) as Evento | { eventos: Evento[] } | { mensaje?: string };
+
   if (!respuesta.ok) {
     throw new ApiError(
       respuesta.status,
       "mensaje" in cuerpo && cuerpo.mensaje ? cuerpo.mensaje : "No se ha podido publicar el evento."
     );
   }
-  
-  return cuerpo as Evento;
+
+  return "eventos" in cuerpo && Array.isArray(cuerpo.eventos) ? cuerpo.eventos : [cuerpo as Evento];
 }
 
 

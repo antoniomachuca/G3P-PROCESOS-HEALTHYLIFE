@@ -383,10 +383,15 @@ function App() {
         />
       ) : creandoEvento ? (
         <FormularioEvento 
-          onCreado={(nuevoEvento) => {
-            setEventos(prev => [...prev, nuevoEvento].sort((a, b) => new Date(a.inicio).getTime() - new Date(b.inicio).getTime()));
+          onCreado={(nuevos) => {
+            setEventos(prev => [...prev, ...nuevos].sort((a, b) => new Date(a.inicio).getTime() - new Date(b.inicio).getTime()));
             setCreandoEvento(false);
-            setAviso({ tipo: "exito", texto: "¡Actividad publicada correctamente!" });
+            setAviso({
+              tipo: "exito",
+              texto: nuevos.length > 1
+                ? `Se han publicado ${nuevos.length} sesiones de «${nuevos[0].titulo}».`
+                : "¡Actividad publicada correctamente!",
+            });
           }} 
           onCancelar={() => setCreandoEvento(false)} 
         />
