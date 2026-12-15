@@ -8,21 +8,21 @@
       "titulo": "Pádel de iniciación en el campus",
       "deporte": "padel",
       "nivel": "iniciacion",
-      "descripcion": "Sesión de iniciación. Se explica el marcador y se juegan partidos cortos.",
-      "inicio": "2026-10-18T10:00:00+02:00",
-      "fin": "2026-10-18T11:30:00+02:00",
+      "descripcion": "Sesión de iniciación. Se explica el marcador, los golpes básicos de fondo y se juegan partidos cortos rotativos.",
+      "inicio": "2026-12-19T10:00:00+01:00",
+      "fin": "2026-12-19T11:30:00+01:00",
       "lugar": {
         "nombre": "Pistas de pádel",
         "puntoEncuentro": "Entrada del pabellón, campus de Alcorcón",
         "municipio": "Alcorcón",
-        "direccion": "Campus de Alcorcón, Universidad Rey Juan Carlos",
+        "direccion": "Av. Atenas s/n, Campus de Alcorcón, URJC",
         "lat": 40.3406,
         "lng": -3.8264
       },
       "aforoMaximo": 8,
       "plazasDisponibles": 3,
       "aforoMinimo": 4,
-      "fechaLimiteInscripcion": "2026-10-18T08:00:00+02:00",
+      "fechaLimiteInscripcion": "2026-12-19T08:00:00+01:00",
       "material": [
         "Pala",
         "Zapatillas de pista"
@@ -38,21 +38,22 @@
       "titulo": "Running por el campus",
       "deporte": "running",
       "nivel": "intermedio",
-      "descripcion": "Salida grupal de 6 km a ritmo constante.",
-      "inicio": "2026-10-19T09:00:00+02:00",
-      "fin": "2026-10-19T10:00:00+02:00",
+      "descripcion": "Salida grupal de 6 km a ritmo constante por los caminos perimetrales del campus y el parque El Soto.",
+      "inicio": "2026-12-17T09:00:00+01:00",
+      "fin": "2026-12-17T10:00:00+01:00",
       "lugar": {
         "nombre": "Campus de Móstoles",
         "puntoEncuentro": "Puerta principal del campus",
         "municipio": "Móstoles",
-        "direccion": "Campus de Móstoles, Universidad Rey Juan Carlos",
+        "direccion": "C/ Tulipán s/n, Campus de Móstoles, URJC",
         "lat": 40.3347,
         "lng": -3.8754
       },
       "aforoMaximo": 20,
       "plazasDisponibles": 0,
       "material": [
-        "Zapatillas de running"
+        "Zapatillas de running",
+        "Botella de agua"
       ],
       "estado": "abierta",
       "organizadorId": "usr_mock_002",
@@ -65,23 +66,23 @@
       "titulo": "Liga universitaria de fútbol sala",
       "deporte": "futbol",
       "nivel": "competicion",
-      "descripcion": "Jornada de liga entre equipos de la universidad.",
-      "inicio": "2026-10-20T19:30:00+02:00",
-      "fin": "2026-10-20T21:00:00+02:00",
+      "descripcion": "Jornada oficial de liga interna entre equipos de la universidad con arbitraje y marcador oficial.",
+      "inicio": "2026-12-18T19:30:00+01:00",
+      "fin": "2026-12-18T21:00:00+01:00",
       "lugar": {
         "nombre": "Pabellón cubierto",
         "puntoEncuentro": "Puerta lateral del pabellón",
         "municipio": "Vicálvaro",
-        "direccion": "Campus de Vicálvaro, Universidad Rey Juan Carlos",
+        "direccion": "Paseo de los Artilleros s/n, Campus de Vicálvaro, URJC",
         "lat": 40.4058,
         "lng": -3.6083
       },
       "aforoMaximo": 14,
       "plazasDisponibles": 1,
       "aforoMinimo": 10,
-      "fechaLimiteInscripcion": "2026-10-20T18:30:00+02:00",
+      "fechaLimiteInscripcion": "2026-12-18T18:30:00+01:00",
       "material": [
-        "Botas de fútbol sala",
+        "Zapatillas de fútbol sala",
         "Espinilleras"
       ],
       "estado": "abierta",
@@ -95,14 +96,14 @@
       "titulo": "Yoga al aire libre",
       "deporte": "yoga",
       "nivel": "iniciacion",
-      "descripcion": "Sesión suave de hatha yoga y respiración.",
-      "inicio": "2026-10-21T09:30:00+02:00",
-      "fin": "2026-10-21T10:45:00+02:00",
+      "descripcion": "Sesión suave de hatha yoga, estiramientos conscientes y respiración guiada en entorno natural.",
+      "inicio": "2026-12-18T11:00:00+01:00",
+      "fin": "2026-12-18T12:15:00+01:00",
       "lugar": {
         "nombre": "Jardines del campus",
         "puntoEncuentro": "Fuente central de los jardines",
         "municipio": "Aranjuez",
-        "direccion": "Campus de Aranjuez, Universidad Rey Juan Carlos",
+        "direccion": "C/ Capitán Angosto Gómez Castrillón s/n, Campus de Aranjuez, URJC",
         "lat": 40.0307,
         "lng": -3.6039
       },
@@ -110,7 +111,8 @@
       "plazasDisponibles": 9,
       "material": [
         "Esterilla",
-        "Ropa cómoda"
+        "Ropa cómoda",
+        "Sudadera"
       ],
       "estado": "abierta",
       "organizadorId": "usr_mock_001",
@@ -123,14 +125,14 @@
       "titulo": "Natación: técnica de crol",
       "deporte": "natacion",
       "nivel": "intermedio",
-      "descripcion": "Corrección de brazada y respiración en calle compartida.",
-      "inicio": "2026-10-22T13:00:00+02:00",
-      "fin": "2026-10-22T14:00:00+02:00",
+      "descripcion": "Corrección de brazada, patada y respiración bilateral en calle compartida con entrenador.",
+      "inicio": "2026-12-19T13:00:00+01:00",
+      "fin": "2026-12-19T14:00:00+01:00",
       "lugar": {
         "nombre": "Piscina cubierta",
         "puntoEncuentro": "Recepción de la piscina",
         "municipio": "Fuenlabrada",
-        "direccion": "Campus de Fuenlabrada, Universidad Rey Juan Carlos",
+        "direccion": "Camino del Molino s/n, Campus de Fuenlabrada, URJC",
         "lat": 40.2823,
         "lng": -3.8214
       },
@@ -139,7 +141,8 @@
       "material": [
         "Gorro",
         "Gafas",
-        "Bañador"
+        "Bañador",
+        "Chanclas"
       ],
       "estado": "abierta",
       "organizadorId": "usr_mock_002",
@@ -152,14 +155,14 @@
       "titulo": "Ruta en bici por el parque",
       "deporte": "ciclismo",
       "nivel": "iniciacion",
-      "descripcion": "Ruta tranquila de 20 km por carril bici.",
-      "inicio": "2026-10-24T10:00:00+02:00",
-      "fin": "2026-10-24T12:30:00+02:00",
+      "descripcion": "Ruta tranquila de 20 km por carril bici y parque natural con parada de reagrupamiento.",
+      "inicio": "2026-12-20T10:00:00+01:00",
+      "fin": "2026-12-20T12:30:00+01:00",
       "lugar": {
         "nombre": "Aparcabicis del campus",
-        "puntoEncuentro": "Aparcabicis junto a la entrada",
+        "puntoEncuentro": "Aparcabicis junto a la entrada principal",
         "municipio": "Móstoles",
-        "direccion": "Campus de Móstoles, Universidad Rey Juan Carlos",
+        "direccion": "C/ Tulipán s/n, Campus de Móstoles, URJC",
         "lat": 40.3347,
         "lng": -3.8754
       },
@@ -167,7 +170,8 @@
       "plazasDisponibles": 2,
       "material": [
         "Bicicleta",
-        "Casco"
+        "Casco",
+        "Bidón de agua"
       ],
       "estado": "abierta",
       "organizadorId": "usr_mock_001",
@@ -180,28 +184,563 @@
       "titulo": "Torneo relámpago de pádel",
       "deporte": "padel",
       "nivel": "competicion",
-      "descripcion": "Torneo de dobles por eliminatoria directa.",
-      "inicio": "2026-10-25T18:00:00+02:00",
-      "fin": "2026-10-25T20:00:00+02:00",
+      "descripcion": "Torneo de dobles por eliminatoria directa a un set con cuadro de consolación.",
+      "inicio": "2026-12-20T18:00:00+01:00",
+      "fin": "2026-12-20T20:00:00+01:00",
       "lugar": {
         "nombre": "Pistas de pádel",
-        "puntoEncuentro": "Entrada de las pistas",
+        "puntoEncuentro": "Entrada de las pistas exteriores",
         "municipio": "Fuenlabrada",
-        "direccion": "Campus de Fuenlabrada, Universidad Rey Juan Carlos",
+        "direccion": "Camino del Molino s/n, Campus de Fuenlabrada, URJC",
         "lat": 40.2823,
         "lng": -3.8214
       },
       "aforoMaximo": 16,
       "plazasDisponibles": 6,
+      "aforoMinimo": 8,
       "material": [
         "Pala",
-        "Zapatillas de pista"
+        "Zapatillas de pista",
+        "Bote de bolas"
       ],
       "estado": "abierta",
       "organizadorId": "usr_mock_002",
       "communityGroupId": null,
       "routineId": null,
-      "imagenUrl": "/img/eventos/padel.jpg"
+      "imagenUrl": "/img/eventos/padel-demo.jpg"
+    },
+    {
+      "id": "evt_010",
+      "titulo": "Americano de pádel mixto",
+      "deporte": "padel",
+      "nivel": "intermedio",
+      "descripcion": "Formato pozo con rotación de parejas cada 20 minutos en 3 pistas cubiertas.",
+      "inicio": "2026-12-22T17:30:00+01:00",
+      "fin": "2026-12-22T19:30:00+01:00",
+      "lugar": {
+        "nombre": "Complejo deportivo de pádel",
+        "puntoEncuentro": "Conserjería de pistas",
+        "municipio": "Móstoles",
+        "direccion": "C/ Tulipán s/n, Campus de Móstoles, URJC",
+        "lat": 40.3347,
+        "lng": -3.8754
+      },
+      "aforoMaximo": 12,
+      "plazasDisponibles": 0,
+      "aforoMinimo": 8,
+      "fechaLimiteInscripcion": "2026-12-22T15:30:00+01:00",
+      "material": [
+        "Pala",
+        "Zapatillas de pista"
+      ],
+      "estado": "abierta",
+      "organizadorId": "usr_mock_001",
+      "communityGroupId": null,
+      "routineId": null,
+      "imagenUrl": "/img/eventos/padel-dobles.jpg"
+    },
+    {
+      "id": "evt_011",
+      "titulo": "Clínic de volea, bandeja y globo",
+      "deporte": "padel",
+      "nivel": "intermedio",
+      "descripcion": "Sesión técnica en pista centrada en transiciones a la red, defensa de pared y bandeja táctica.",
+      "inicio": "2027-01-12T16:00:00+01:00",
+      "fin": "2027-01-12T17:30:00+01:00",
+      "lugar": {
+        "nombre": "Pistas de pádel",
+        "puntoEncuentro": "Acceso zona deportiva norte",
+        "municipio": "Vicálvaro",
+        "direccion": "Paseo de los Artilleros s/n, Campus de Vicálvaro, URJC",
+        "lat": 40.4058,
+        "lng": -3.6083
+      },
+      "aforoMaximo": 8,
+      "plazasDisponibles": 4,
+      "aforoMinimo": 4,
+      "material": [
+        "Pala",
+        "Overgrip de repuesto",
+        "Zapatillas de pádel"
+      ],
+      "estado": "abierta",
+      "organizadorId": "usr_mock_003",
+      "communityGroupId": null,
+      "routineId": null,
+      "imagenUrl": "/img/eventos/padel-clinic.jpg"
+    },
+    {
+      "id": "evt_012",
+      "titulo": "Series de velocidad en pista de atletismo",
+      "deporte": "running",
+      "nivel": "competicion",
+      "descripcion": "Bloque de calentamiento técnico más series de 400 m y 800 m controladas por ritmo objetivo.",
+      "inicio": "2026-12-21T18:30:00+01:00",
+      "fin": "2026-12-21T19:45:00+01:00",
+      "lugar": {
+        "nombre": "Pista de atletismo",
+        "puntoEncuentro": "Grada principal de la pista",
+        "municipio": "Alcorcón",
+        "direccion": "Av. Atenas s/n, Campus de Alcorcón, URJC",
+        "lat": 40.3406,
+        "lng": -3.8264
+      },
+      "aforoMaximo": 18,
+      "plazasDisponibles": 7,
+      "aforoMinimo": 6,
+      "fechaLimiteInscripcion": "2026-12-21T16:30:00+01:00",
+      "material": [
+        "Zapatillas ligeras",
+        "Reloj deportivo"
+      ],
+      "estado": "abierta",
+      "organizadorId": "usr_mock_002",
+      "communityGroupId": null,
+      "routineId": null,
+      "imagenUrl": "/img/eventos/running-pista.jpg"
+    },
+    {
+      "id": "evt_013",
+      "titulo": "Trail suave por los pinares del entorno",
+      "deporte": "running",
+      "nivel": "intermedio",
+      "descripcion": "Recorrido mixto de 9 km por caminos de tierra y senderos arbolados con desnivel moderado.",
+      "inicio": "2026-12-26T15:30:00+01:00",
+      "fin": "2026-12-26T17:30:00+01:00",
+      "lugar": {
+        "nombre": "Parque y ribera de Aranjuez",
+        "puntoEncuentro": "Puerta del edificio Pavía",
+        "municipio": "Aranjuez",
+        "direccion": "C/ Capitán Angosto Gómez Castrillón s/n, Campus de Aranjuez, URJC",
+        "lat": 40.0307,
+        "lng": -3.6039
+      },
+      "aforoMaximo": 24,
+      "plazasDisponibles": 11,
+      "aforoMinimo": 6,
+      "material": [
+        "Zapatillas de trail",
+        "Cortavientos"
+      ],
+      "estado": "abierta",
+      "organizadorId": "usr_mock_003",
+      "communityGroupId": null,
+      "routineId": null,
+      "imagenUrl": "/img/eventos/running-trail.jpg"
+    },
+    {
+      "id": "evt_014",
+      "titulo": "Preparación San Silvestre universitaria 8K",
+      "deporte": "running",
+      "nivel": "iniciacion",
+      "descripcion": "Rodaje progresivo en grupos por niveles para preparar la carrera de fin de año.",
+      "inicio": "2026-12-29T18:00:00+01:00",
+      "fin": "2026-12-29T19:15:00+01:00",
+      "lugar": {
+        "nombre": "Circuito parque Valdebernardo",
+        "puntoEncuentro": "Arco de entrada del campus",
+        "municipio": "Vicálvaro",
+        "direccion": "Paseo de los Artilleros s/n, Campus de Vicálvaro, URJC",
+        "lat": 40.4058,
+        "lng": -3.6083
+      },
+      "aforoMaximo": 30,
+      "plazasDisponibles": 2,
+      "material": [
+        "Zapatillas de running",
+        "Prenda reflectante"
+      ],
+      "estado": "abierta",
+      "organizadorId": "usr_mock_001",
+      "communityGroupId": null,
+      "routineId": null,
+      "imagenUrl": "/img/eventos/running-grupo.jpg"
+    },
+    {
+      "id": "evt_015",
+      "titulo": "Trote matinal y técnica de carrera",
+      "deporte": "running",
+      "nivel": "iniciacion",
+      "descripcion": "Sesión accesible de 4 km combinada con ejercicios de pisada, cadencia y estiramiento final.",
+      "inicio": "2027-01-14T08:30:00+01:00",
+      "fin": "2027-01-14T09:30:00+01:00",
+      "lugar": {
+        "nombre": "Anillo verde de Fuenlabrada",
+        "puntoEncuentro": "Aulario II, puerta sur",
+        "municipio": "Fuenlabrada",
+        "direccion": "Camino del Molino s/n, Campus de Fuenlabrada, URJC",
+        "lat": 40.2823,
+        "lng": -3.8214
+      },
+      "aforoMaximo": 20,
+      "plazasDisponibles": 14,
+      "material": [
+        "Zapatillas de running"
+      ],
+      "estado": "abierta",
+      "organizadorId": "usr_mock_002",
+      "communityGroupId": null,
+      "routineId": null,
+      "imagenUrl": "/img/eventos/running-demo.jpg"
+    },
+    {
+      "id": "evt_016",
+      "titulo": "Pachanga abierta de fútbol 7",
+      "deporte": "futbol",
+      "nivel": "iniciacion",
+      "descripcion": "Partido amistoso de 7 contra 7 en césped artificial con equipos equilibrados en el campo.",
+      "inicio": "2026-12-23T17:00:00+01:00",
+      "fin": "2026-12-23T18:30:00+01:00",
+      "lugar": {
+        "nombre": "Campo de fútbol 7",
+        "puntoEncuentro": "Banquillo local del campo de césped",
+        "municipio": "Móstoles",
+        "direccion": "C/ Tulipán s/n, Campus de Móstoles, URJC",
+        "lat": 40.3347,
+        "lng": -3.8754
+      },
+      "aforoMaximo": 14,
+      "plazasDisponibles": 5,
+      "aforoMinimo": 10,
+      "material": [
+        "Botas multitaco",
+        "Camiseta clara y oscura"
+      ],
+      "estado": "abierta",
+      "organizadorId": "usr_mock_001",
+      "communityGroupId": null,
+      "routineId": null,
+      "imagenUrl": "/img/eventos/futbol-7.jpg"
+    },
+    {
+      "id": "evt_017",
+      "titulo": "Entrenamiento de posesión y finalización",
+      "deporte": "futbol",
+      "nivel": "intermedio",
+      "descripcion": "Rondos, transiciones ataque-defensa y remates a puerta con portero en pista exterior.",
+      "inicio": "2027-01-08T18:00:00+01:00",
+      "fin": "2027-01-08T19:30:00+01:00",
+      "lugar": {
+        "nombre": "Campo polideportivo sur",
+        "puntoEncuentro": "Vestuarios del estadio",
+        "municipio": "Fuenlabrada",
+        "direccion": "Camino del Molino s/n, Campus de Fuenlabrada, URJC",
+        "lat": 40.2823,
+        "lng": -3.8214
+      },
+      "aforoMaximo": 16,
+      "plazasDisponibles": 8,
+      "aforoMinimo": 8,
+      "material": [
+        "Botas de fútbol",
+        "Espinilleras",
+        "Agua"
+      ],
+      "estado": "abierta",
+      "organizadorId": "usr_mock_003",
+      "communityGroupId": null,
+      "routineId": null,
+      "imagenUrl": "/img/eventos/futbol-tecnica.jpg"
+    },
+    {
+      "id": "evt_018",
+      "titulo": "Torneo amistoso interfacultades de fútbol sala",
+      "deporte": "futbol",
+      "nivel": "intermedio",
+      "descripcion": "Cuadrangular rápido de cuatro equipos con partidos de 20 minutos y final directa.",
+      "inicio": "2027-01-16T16:00:00+01:00",
+      "fin": "2027-01-16T18:30:00+01:00",
+      "lugar": {
+        "nombre": "Pabellón multiusos",
+        "puntoEncuentro": "Hall de entrada del pabellón",
+        "municipio": "Alcorcón",
+        "direccion": "Av. Atenas s/n, Campus de Alcorcón, URJC",
+        "lat": 40.3406,
+        "lng": -3.8264
+      },
+      "aforoMaximo": 20,
+      "plazasDisponibles": 0,
+      "aforoMinimo": 12,
+      "fechaLimiteInscripcion": "2027-01-15T20:00:00+01:00",
+      "material": [
+        "Zapatillas de fútbol sala",
+        "Espinilleras"
+      ],
+      "estado": "abierta",
+      "organizadorId": "usr_mock_002",
+      "communityGroupId": null,
+      "routineId": null,
+      "imagenUrl": "/img/eventos/futbol-sala-mixto.jpg"
+    },
+    {
+      "id": "evt_019",
+      "titulo": "Vinyasa Flow para activar la mañana",
+      "deporte": "yoga",
+      "nivel": "intermedio",
+      "descripcion": "Práctica dinámica de secuencias fluidas sincronizadas con la respiración para ganar fuerza y equilibrio.",
+      "inicio": "2026-12-28T09:00:00+01:00",
+      "fin": "2026-12-28T10:15:00+01:00",
+      "lugar": {
+        "nombre": "Sala de cuerpo y mente",
+        "puntoEncuentro": "Primera planta del gimnasio",
+        "municipio": "Vicálvaro",
+        "direccion": "Paseo de los Artilleros s/n, Campus de Vicálvaro, URJC",
+        "lat": 40.4058,
+        "lng": -3.6083
+      },
+      "aforoMaximo": 15,
+      "plazasDisponibles": 4,
+      "aforoMinimo": 5,
+      "material": [
+        "Esterilla",
+        "Toalla pequeña"
+      ],
+      "estado": "abierta",
+      "organizadorId": "usr_mock_003",
+      "communityGroupId": null,
+      "routineId": null,
+      "imagenUrl": "/img/eventos/yoga-vinyasa.jpg"
+    },
+    {
+      "id": "evt_020",
+      "titulo": "Yoga restaurativo y descarga post-exámenes",
+      "deporte": "yoga",
+      "nivel": "iniciacion",
+      "descripcion": "Posturas mantenidas de baja intensidad, apertura de cadera y relajación guiada de cierre.",
+      "inicio": "2027-01-11T17:00:00+01:00",
+      "fin": "2027-01-11T18:15:00+01:00",
+      "lugar": {
+        "nombre": "Sala tatami",
+        "puntoEncuentro": "Recepción del polideportivo",
+        "municipio": "Móstoles",
+        "direccion": "C/ Tulipán s/n, Campus de Móstoles, URJC",
+        "lat": 40.3347,
+        "lng": -3.8754
+      },
+      "aforoMaximo": 16,
+      "plazasDisponibles": 2,
+      "material": [
+        "Esterilla",
+        "Calcetines cómodos"
+      ],
+      "estado": "abierta",
+      "organizadorId": "usr_mock_001",
+      "communityGroupId": null,
+      "routineId": null,
+      "imagenUrl": "/img/eventos/yoga-sala.jpg"
+    },
+    {
+      "id": "evt_021",
+      "titulo": "Yoga y movilidad para deportistas al atardecer",
+      "deporte": "yoga",
+      "nivel": "intermedio",
+      "descripcion": "Trabajo de movilidad articular, isquiotibiales y estabilidad de core ideal tras deportes de impacto.",
+      "inicio": "2027-01-18T17:30:00+01:00",
+      "fin": "2027-01-18T18:45:00+01:00",
+      "lugar": {
+        "nombre": "Pradera del rectorado",
+        "puntoEncuentro": "Explanada frente a biblioteca",
+        "municipio": "Alcorcón",
+        "direccion": "Av. Atenas s/n, Campus de Alcorcón, URJC",
+        "lat": 40.3406,
+        "lng": -3.8264
+      },
+      "aforoMaximo": 20,
+      "plazasDisponibles": 11,
+      "material": [
+        "Esterilla",
+        "Banda elástica"
+      ],
+      "estado": "abierta",
+      "organizadorId": "usr_mock_002",
+      "communityGroupId": null,
+      "routineId": null,
+      "imagenUrl": "/img/eventos/yoga-atardecer.jpg"
+    },
+    {
+      "id": "evt_022",
+      "titulo": "Perfeccionamiento de estilos y virajes",
+      "deporte": "natacion",
+      "nivel": "competicion",
+      "descripcion": "Sesión técnica de mariposa, espalda y virajes de volteo con cronometraje por series.",
+      "inicio": "2027-01-09T16:30:00+01:00",
+      "fin": "2027-01-09T17:45:00+01:00",
+      "lugar": {
+        "nombre": "Piscina climatizada 25 m",
+        "puntoEncuentro": "Tornos de acceso a vestuarios",
+        "municipio": "Alcorcón",
+        "direccion": "Av. Atenas s/n, Campus de Alcorcón, URJC",
+        "lat": 40.3406,
+        "lng": -3.8264
+      },
+      "aforoMaximo": 10,
+      "plazasDisponibles": 3,
+      "aforoMinimo": 4,
+      "fechaLimiteInscripcion": "2027-01-09T14:30:00+01:00",
+      "material": [
+        "Gorro",
+        "Gafas",
+        "Pull-buoy",
+        "Aletas cortas"
+      ],
+      "estado": "abierta",
+      "organizadorId": "usr_mock_003",
+      "communityGroupId": null,
+      "routineId": null,
+      "imagenUrl": "/img/eventos/natacion-mariposa.jpg"
+    },
+    {
+      "id": "evt_023",
+      "titulo": "Sesión aeróbica de metros en piscina olímpica",
+      "deporte": "natacion",
+      "nivel": "competicion",
+      "descripcion": "Entrenamiento de resistencia continua y series de 200 m en calle rápida.",
+      "inicio": "2027-01-15T14:00:00+01:00",
+      "fin": "2027-01-15T15:00:00+01:00",
+      "lugar": {
+        "nombre": "Piscina cubierta Móstoles",
+        "puntoEncuentro": "Acceso zona de gradas",
+        "municipio": "Móstoles",
+        "direccion": "C/ Tulipán s/n, Campus de Móstoles, URJC",
+        "lat": 40.3347,
+        "lng": -3.8754
+      },
+      "aforoMaximo": 12,
+      "plazasDisponibles": 0,
+      "material": [
+        "Gorro",
+        "Gafas",
+        "Bañador",
+        "Palas"
+      ],
+      "estado": "abierta",
+      "organizadorId": "usr_mock_002",
+      "communityGroupId": null,
+      "routineId": null,
+      "imagenUrl": "/img/eventos/natacion-olimpica.jpg"
+    },
+    {
+      "id": "evt_024",
+      "titulo": "Natación saludable y flotación para principiantes",
+      "deporte": "natacion",
+      "nivel": "iniciacion",
+      "descripcion": "Adaptación al medio acuático, control de la respiración y propulsión básica sin estrés.",
+      "inicio": "2027-01-20T12:30:00+01:00",
+      "fin": "2027-01-20T13:30:00+01:00",
+      "lugar": {
+        "nombre": "Piscina municipal concertada",
+        "puntoEncuentro": "Taquilla del centro deportivo",
+        "municipio": "Vicálvaro",
+        "direccion": "Paseo de los Artilleros s/n, Campus de Vicálvaro, URJC",
+        "lat": 40.4058,
+        "lng": -3.6083
+      },
+      "aforoMaximo": 12,
+      "plazasDisponibles": 8,
+      "aforoMinimo": 4,
+      "material": [
+        "Gorro",
+        "Gafas",
+        "Chanclas",
+        "Toalla"
+      ],
+      "estado": "abierta",
+      "organizadorId": "usr_mock_001",
+      "communityGroupId": null,
+      "routineId": null,
+      "imagenUrl": "/img/eventos/natacion-fondo.jpg"
+    },
+    {
+      "id": "evt_025",
+      "titulo": "Salida en pelotón de ciclismo en carretera",
+      "deporte": "ciclismo",
+      "nivel": "competicion",
+      "descripcion": "Ruta exigente de 55 km por la vega del Tajo practicando relevos y ritmo sostenido.",
+      "inicio": "2027-01-10T15:00:00+01:00",
+      "fin": "2027-01-10T18:00:00+01:00",
+      "lugar": {
+        "nombre": "Explanada sur del campus",
+        "puntoEncuentro": "Puerta principal de Lucas Jordán",
+        "municipio": "Aranjuez",
+        "direccion": "C/ Capitán Angosto Gómez Castrillón s/n, Campus de Aranjuez, URJC",
+        "lat": 40.0307,
+        "lng": -3.6039
+      },
+      "aforoMaximo": 16,
+      "plazasDisponibles": 6,
+      "aforoMinimo": 6,
+      "fechaLimiteInscripcion": "2027-01-09T21:00:00+01:00",
+      "material": [
+        "Bicicleta de carretera",
+        "Casco",
+        "Culotte",
+        "Kit antipinchazos"
+      ],
+      "estado": "abierta",
+      "organizadorId": "usr_mock_003",
+      "communityGroupId": null,
+      "routineId": null,
+      "imagenUrl": "/img/eventos/ciclismo-carretera.jpg"
+    },
+    {
+      "id": "evt_026",
+      "titulo": "Ruta MTB por senderos del Guadarrama",
+      "deporte": "ciclismo",
+      "nivel": "intermedio",
+      "descripcion": "Recorrido de 28 km por pistas forestales y tramos técnicos de tierra aptos para bici de montaña.",
+      "inicio": "2027-01-17T15:30:00+01:00",
+      "fin": "2027-01-17T18:00:00+01:00",
+      "lugar": {
+        "nombre": "Parking deportivo Alcorcón",
+        "puntoEncuentro": "Salida oeste junto al aparcabicis",
+        "municipio": "Alcorcón",
+        "direccion": "Av. Atenas s/n, Campus de Alcorcón, URJC",
+        "lat": 40.3406,
+        "lng": -3.8264
+      },
+      "aforoMaximo": 14,
+      "plazasDisponibles": 9,
+      "aforoMinimo": 5,
+      "material": [
+        "Bicicleta MTB",
+        "Casco",
+        "Guantes",
+        "Gafas de sol"
+      ],
+      "estado": "abierta",
+      "organizadorId": "usr_mock_002",
+      "communityGroupId": null,
+      "routineId": null,
+      "imagenUrl": "/img/eventos/ciclismo-mtb.jpg"
+    },
+    {
+      "id": "evt_027",
+      "titulo": "Ciclo indoor de intervalos y cadencia",
+      "deporte": "ciclismo",
+      "nivel": "intermedio",
+      "descripcion": "Clase colectiva en sala de spinning con bloques de subida en resistencia y sprints por música.",
+      "inicio": "2027-01-22T18:30:00+01:00",
+      "fin": "2027-01-22T19:30:00+01:00",
+      "lugar": {
+        "nombre": "Sala de ciclo indoor",
+        "puntoEncuentro": "Planta baja del pabellón deportivo",
+        "municipio": "Fuenlabrada",
+        "direccion": "Camino del Molino s/n, Campus de Fuenlabrada, URJC",
+        "lat": 40.2823,
+        "lng": -3.8214
+      },
+      "aforoMaximo": 22,
+      "plazasDisponibles": 12,
+      "material": [
+        "Zapatillas deportivas o calas SPD",
+        "Toalla",
+        "Agua"
+      ],
+      "estado": "abierta",
+      "organizadorId": "usr_mock_001",
+      "communityGroupId": null,
+      "routineId": null,
+      "imagenUrl": "/img/eventos/ciclismo-indoor.jpg"
     },
     {
       "id": "evt_000",
