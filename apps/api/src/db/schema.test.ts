@@ -60,6 +60,7 @@ test("la migración crea eventos y reservas y no se vuelve a aplicar", () => {
   assert.ok(columnas.includes("aforo_minimo"));
   assert.ok(columnas.includes("fecha_limite_inscripcion"));
   assert.ok(columnas.includes("estado"));
+  assert.ok(columnas.includes("imagen_url"));
 
   const otraVez = migrate(db);
   assert.deepEqual(otraVez, []);
@@ -129,6 +130,7 @@ test("el catálogo de semilla se guarda con capacidad y plazas_libres", () => {
   const leido = store.obtenerEvento("evt_001");
   assert.equal(leido?.aforoMaximo, 8);
   assert.equal(leido?.plazasDisponibles, 3);
+  assert.equal(leido?.imagenUrl, "/img/eventos/padel.jpg");
   assert.equal(store.listarEventos().length, catalogo.eventos.length);
 
   const reserva = {

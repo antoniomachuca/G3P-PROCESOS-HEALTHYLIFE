@@ -29,6 +29,7 @@ type EventoRow = {
   organizador_id: string;
   community_group_id: string | null;
   routine_id: string | null;
+  imagen_url: string | null;
 };
 
 type ReservaRow = {
@@ -43,7 +44,7 @@ const EVENTO_COLUMNS = `
   id, titulo, deporte, nivel, descripcion, inicio, fin,
   lugar_nombre, lugar_punto_encuentro, lugar_municipio, lugar_direccion,
   lugar_lat, lugar_lng, capacidad, plazas_libres, aforo_minimo, fecha_limite_inscripcion,
-  material, estado, organizador_id, community_group_id, routine_id
+  material, estado, organizador_id, community_group_id, routine_id, imagen_url
 `;
 
 // Orden de llegada a la lista de espera. creada_en lleva el offset local, que cambia con el horario de verano.
@@ -75,6 +76,7 @@ function eventoDesdeFila(row: EventoRow): Evento {
     organizadorId: row.organizador_id,
     communityGroupId: row.community_group_id,
     routineId: row.routine_id,
+    imagenUrl: row.imagen_url,
   };
 }
 
@@ -100,7 +102,7 @@ export class SqliteEventStore implements EventStore {
     this.db
       .prepare(
         `INSERT INTO eventos (${EVENTO_COLUMNS})
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         evento.id,
@@ -125,6 +127,7 @@ export class SqliteEventStore implements EventStore {
         evento.organizadorId,
         evento.communityGroupId,
         evento.routineId,
+        evento.imagenUrl ?? null,
       );
   }
 
