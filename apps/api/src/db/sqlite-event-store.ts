@@ -33,6 +33,7 @@ type EventoRow = {
   community_group_id: string | null;
   routine_id: string | null;
   motivo_cancelacion: string | null;
+  imagen_url: string | null;
 };
 
 type ReservaRow = {
@@ -48,7 +49,7 @@ const EVENTO_COLUMNS = `
   id, titulo, deporte, nivel, descripcion, inicio, fin,
   lugar_nombre, lugar_punto_encuentro, lugar_municipio, lugar_direccion,
   lugar_lat, lugar_lng, capacidad, plazas_libres, aforo_minimo, fecha_limite_inscripcion,
-  material, estado, organizador_id, community_group_id, routine_id, motivo_cancelacion
+  material, estado, organizador_id, community_group_id, routine_id, motivo_cancelacion, imagen_url
 `;
 
 // Orden de llegada a la lista de espera. creada_en lleva el offset local, que cambia con el horario de verano.
@@ -84,6 +85,9 @@ function eventoDesdeFila(row: EventoRow): Evento {
   if (row.motivo_cancelacion !== null) {
     evento.motivoCancelacion = row.motivo_cancelacion;
   }
+  if (row.imagen_url !== null) {
+    evento.imagenUrl = row.imagen_url;
+  }
   return evento;
 }
 
@@ -113,7 +117,7 @@ export class SqliteEventStore implements EventStore {
     this.db
       .prepare(
         `INSERT INTO eventos (${EVENTO_COLUMNS})
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         evento.id,
@@ -139,6 +143,7 @@ export class SqliteEventStore implements EventStore {
         evento.communityGroupId,
         evento.routineId,
         evento.motivoCancelacion ?? null,
+        evento.imagenUrl ?? null,
       );
   }
 
